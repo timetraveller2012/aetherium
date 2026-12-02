@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Aetherium XR — Celestial Astrolabe</title>
+  <style>
+    :root {
+      --bg-glass: rgba(8, 12, 24, 0.62);
+      --border-glass: rgba(180, 215, 255, 0.18);
+      --text-main: #eef5ff;
+      --text-muted: rgba(205, 222, 250, 0.68);
+      --accent: #74d4ff;
+      --accent-glow: rgba(116, 212, 255, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #03050c;
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Glassmorphic Control Panel */
+    #ui-panel {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 316px;
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
+      background: var(--bg-glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-glass);
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      z-index: 20;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+
+    #ui-panel::-webkit-scrollbar {
+      width: 5px;
+    }
+    #ui-panel::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 4px;
+    }
+
+    #ui-panel.collapsed .panel-body {
+      display: none;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .title-wrap h1 {
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: linear-gradient(120deg, #ffffff 10%, #9ce2ff 60%, #c8a8ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .title-wrap p {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+      margin-top: 2px;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-main);
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    .panel-body {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .section-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* XR Buttons */
+    .xr-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .xr-btn {
+      padding: 10px 10px;
+      border-radius: 11px;
+      border: 1px solid rgba(125, 215, 255, 0.38);
+      background: linear-gradient(135deg, rgba(64, 156, 255, 0.28), rgba(145, 95, 255, 0.25));
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .xr-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      border-color: rgba(165, 232, 255, 0.8);
+      box-shadow: 0 0 18px rgba(105, 195, 255, 0.32);
+    }
+
+    .xr-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      background: rgba(255, 255, 255, 0.05);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    .xr-status {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      line-height: 1.35;
+    }
+
+    /* Theme Grid */
+    .theme-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .pill-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-main);
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .pill-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .pill-btn.active {
+      background: rgba(116, 212, 255, 0.2);
+      border-color: rgba(136, 224, 255, 0.7);
+      box-shadow: 0 0 14px rgba(116, 212, 255, 0.2);
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Primary Action Button */
+    .pulse-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 11px;
+      border: 1px solid rgba(180, 232, 255, 0.45);
+      background: linear-gradient(90deg, rgba(84, 184, 255, 0.28), rgba(180, 125, 255, 0.28));
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .pulse-btn:hover {
+      border-color: #b7ecff;
+      box-shadow: 0 0 22px rgba(120, 210, 255, 0.38);
+    }
+
+    .pulse-btn:active {
+      transform: scale(0.985);
+    }
+
+    /* Toggle Rows */
+    .toggle-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-row:hover {
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .switch {
+      width: 34px;
+      height: 18px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.16);
+      position: relative;
+      transition: background 0.25s;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.25s;
+    }
+
+    .toggle-row.on .switch {
+      background: #64ceff;
+    }
+    .toggle-row.on .switch::after {
+      transform: translateX(16px);
+    }
+
+    /* Slider */
+    input[type="range"] {
+      width: 100%;
+      accent-color: #7ad8ff;
+      cursor: pointer;
+    }
+
+    /* Camera Presets */
+    .cam-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .cam-btn {
+      padding: 7px 6px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+
+    .cam-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .cam-btn.active {
+      background: rgba(116, 212, 255, 0.22);
+      border-color: rgba(136, 224, 255, 0.7);
+    }
+
+    /* Collapsible Quest Guide */
+    details.quest-guide {
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 10px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    details.quest-guide summary {
+      cursor: pointer;
+      color: var(--text-main);
+      font-weight: 600;
+      font-size: 11.5px;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    details.quest-guide summary::after {
+      content: "+";
+      font-size: 14px;
+      opacity: 0.7;
+    }
+    details.quest-guide[open] summary::after {
+      content: "−";
+    }
+
+    .guide-list {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      line-height: 1.4;
+    }
+
+    .guide-list b {
+      color: #dff4ff;
+    }
+
+    /* Desktop Hint Badge */
+    #hint-badge {
+      position: fixed;
+      bottom: 16px;
+      left: 18px;
+      padding: 8px 13px;
+      border-radius: 99px;
+      background: rgba(8, 12, 24, 0.55);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(180, 215, 255, 0.15);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    @media (max-width: 600px) {
+      #ui-panel {
+        width: calc(100vw - 24px);
+        right: 12px;
+        top: 12px;
+      }
+      #hint-badge {
+        display: none;
+      }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="ui-panel">
+    <div class="panel-header">
+      <div class="title-wrap">
+        <h1>Aetherium XR</h1>
+        <p>Celestial Astrolabe • WebXR</p>
+      </div>
+      <button id="collapse-btn" class="icon-btn" title="Collapse Panel">−</button>
+    </div>
+
+    <div class="panel-body">
+      <div>
+        <div class="section-label"><span>Meta Quest WebXR</span></div>
+        <div class="xr-grid">
+          <button id="btn-vr" class="xr-btn" disabled>Enter VR</button>
+          <button id="btn-ar" class="xr-btn" disabled>Enter AR</button>
+        </div>
+        <div id="xr-status" class="xr-status">Checking WebXR headset support...</div>
+      </div>
+
+      <div>
+        <div class="section-label"><span>Visual Theme</span></div>
+        <div class="theme-grid">
+          <button class="pill-btn active" data-theme="0">
+            <span class="swatch" style="background: linear-gradient(135deg,#63d2ff,#7f6bff)"></span>Starlight
+          </button>
+          <button class="pill-btn" data-theme="1">
+            <span class="swatch" style="background: linear-gradient(135deg,#42f5b3,#786bff)"></span>Aurora Veil
+          </button>
+          <button class="pill-btn" data-theme="2">
+            <span class="swatch" style="background: linear-gradient(135deg,#ff6eb4,#ffb27d)"></span>Nebula Rose
+          </button>
+          <button class="pill-btn" data-theme="3">
+            <span class="swatch" style="background: linear-gradient(135deg,#ffd166,#ff6b4a)"></span>Solaris
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <button id="btn-pulse" class="pulse-btn">✦ Launch Resonance Pulse (Space)</button>
+      </div>
+
+      <div class="toggle-stack">
+        <div id="toggle-pearl" class="toggle-row">
+          <span>Pearl-White Luminescence</span>
+          <div class="switch"></div>
+        </div>
+        <div id="toggle-syzygy" class="toggle-row">
+          <span>Harmonic Alignment (Syzygy)</span>
+          <div class="switch"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">
+          <span>Flow &amp; Orbit Speed</span>
+          <span id="speed-val">1.0x</span>
+        </div>
+        <input id="speed-slider" type="range" min="0" max="2.5" step="0.05" value="1.0" />
+      </div>
+
+      <div>
+        <div class="section-label"><span>Camera Preset</span></div>
+        <div class="cam-grid">
+          <button class="cam-btn active" data-cam="cinematic">Cinematic</button>
+          <button class="cam-btn" data-cam="free">Free Orbit</button>
+          <button class="cam-btn" data-cam="core">Core Focus</button>
+        </div>
+      </div>
+
+      <details class="quest-guide">
+        <summary>Quest Controller Map</summary>
+        <div class="guide-list">
+          <div><b>Trigger / Pinch:</b> Resonance Pulse (haptics)</div>
+          <div><b>Grip:</b> Toggle Pearl-White Luminescence</div>
+          <div><b>A / X Button:</b> Cycle Visual Themes</div>
+          <div><b>B / Y Button:</b> Toggle Syzygy Alignment</div>
+          <div><b>Left Stick:</b> Move Astrolabe in Room</div>
+          <div><b>Right Stick:</b> Scale (Up/Down) &amp; Speed (L/R)</div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <div id="hint-badge">Drag to Orbit • Scroll to Zoom • Space for Resonance Pulse</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================
+    // 1. Themes & Application State
+    // =========================================================
+    const THEMES = [
+      {
+        name: 'Starlight',
+        coreA: new THREE.Color('#66dcff'),
+        coreB: new THREE.Color('#7a5cff'),
+        ringA: new THREE.Color('#47c4ff'),
+        ringB: new THREE.Color('#a382ff'),
+        orb:   new THREE.Color('#bceeff')
+      },
+      {
+        name: 'Aurora Veil',
+        coreA: new THREE.Color('#3cf2b5'),
+        coreB: new THREE.Color('#5a78ff'),
+        ringA: new THREE.Color('#2de6a8'),
+        ringB: new THREE.Color('#9c6bff'),
+        orb:   new THREE.Color('#b8ffea')
+      },
+      {
+        name: 'Nebula Rose',
+        coreA: new THREE.Color('#ff6eb4'),
+        coreB: new THREE.Color('#9b5cff'),
+        ringA: new THREE.Color('#ff79b0'),
+        ringB: new THREE.Color('#ffb57d'),
+        orb:   new THREE.Color('#ffd4ec')
+      },
+      {
+        name: 'Solaris',
+        coreA: new THREE.Color('#ffd36b'),
+        coreB: new THREE.Color('#ff6242'),
+        ringA: new THREE.Color('#ffbe55'),
+        ringB: new THREE.Color('#ff7a45'),
+        orb:   new THREE.Color('#fff0c4')
+      }
+    ];
+
+    const PEARL_COLOR = new THREE.Color('#f7fbff');
+
+    const state = {
+      themeIndex: 0,
+      pearlMode: false,
+      syzygy: false,
+      speed: 1.0,
+      cameraMode: 'cinematic',
+      // Smoothly interpolated colors
+      curCoreA: THEMES[0].coreA.clone(),
+      curCoreB: THEMES[0].coreB.clone(),
+      curRingA: THEMES[0].ringA.clone(),
+      curRingB: THEMES[0].ringB.clone(),
+      curOrb:   THEMES[0].orb.clone(),
+      curPearl: 0.0,
+      // Resonance pulse
+      pulseActive: false,
+      pulseRadius: 0.0,
+      pulseIntensity: 0.0,
+      // XR state
+      inXR: false,
+      xrMode: null, // 'immersive-vr' | 'immersive-ar'
+      xrSession: null,
+      xrScale: 0.22,
+      xrPos: new THREE.Vector3(0, 1.45, -2.1),
+      prevButtons: new Map()
+    };
+
+    // =========================================================
+    // 2. Renderer, Scene & Camera
+    // =========================================================
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.xr.enabled = true;
+    renderer.setClearColor(0x03050c, 1);
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(
+      52,
+      window.innerWidth / window.innerHeight,
+      0.05,
+      200
+    );
+    camera.position.set(0, 3.4, 11.2);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.minDistance = 2.4;
+    controls.maxDistance = 26;
+    controls.target.set(0, 0, 0);
+
+    // =========================================================
+    // 3. Deep-Space Backdrop (Hidden in Mixed Reality AR)
+    // =========================================================
+    const spaceBackdrop = new THREE.Group();
+    scene.add(spaceBackdrop);
+
+    function createStarfield() {
+      const count = 1800;
+      const positions = new Float32Array(count * 3);
+      const sizes = new Float32Array(count);
+      const phases = new Float32Array(count);
+
+      for (let i = 0; i < count; i++) {
+        const r = 34 + Math.random() * 65;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        positions[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
+        positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+        positions[i * 3 + 2] = r * Math.cos(phi);
+        sizes[i] = 0.7 + Math.random() * 2.2;
+        phases[i] = Math.random() * Math.PI * 2;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uTint: { value: new THREE.Color('#cce8ff') }
+        },
+        vertexShader: `
+          attribute float aSize;
+          attribute float aPhase;
+          uniform float uTime;
+          varying float vAlpha;
+          void main() {
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            gl_Position = projectionMatrix * mvPos;
+            float twinkle = 0.55 + 0.45 * sin(uTime * 1.4 + aPhase);
+            vAlpha = twinkle;
+            gl_PointSize = aSize * (160.0 / max(1.0, -mvPos.z));
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uTint;
+          varying float vAlpha;
+          void main() {
+            float d = length(gl_PointCoord - 0.5);
+            if (d > 0.5) discard;
+            float glow = pow(1.0 - d * 2.0, 2.2);
+            gl_FragColor = vec4(uTint, glow * vAlpha * 0.85);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      const stars = new THREE.Points(geo, mat);
+      spaceBackdrop.add(stars);
+      return mat;
+    }
+
+    const starMat = createStarfield();
+
+    // =========================================================
+    // 4. Astrolabe Root Group
+    // =========================================================
+    const astrolabeGroup = new THREE.Group();
+    scene.add(astrolabeGroup);
+
+    // --- 4A. Central Harmonic Energy Core ---
+    const coreGroup = new THREE.Group();
+    astrolabeGroup.add(coreGroup);
+
+    // Inner luminous heart
+    const heartGeo = new THREE.SphereGeometry(0.46, 48, 48);
+    const heartMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uColorA: { value: state.curCoreA.clone() },
+        uColorB: { value: state.curCoreB.clone() },
+        uPulse: { value: 0 }
+      },
+      vertexShader: `
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vNormal = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColorA;
+        uniform vec3 uColorB;
+        uniform float uPulse;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          float ndotv = clamp(dot(normalize(vNormal), normalize(vViewDir)), 0.0, 1.0);
+          vec3 col = mix(uColorB, vec3(1.0), pow(ndotv, 1.4));
+          col = mix(col, uColorA, 0.35);
+          col += vec3(0.45, 0.55, 0.7) * uPulse;
+          gl_FragColor = vec4(col, 0.92);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const heartMesh = new THREE.Mesh(heartGeo, heartMat);
+    coreGroup.add(heartMesh);
+
+    // Undulating Fresnel Plasma Shell
+    const plasmaGeo = new THREE.SphereGeometry(0.88, 64, 64);
+    const plasmaMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uColorA: { value: state.curCoreA.clone() },
+        uColorB: { value: state.curCoreB.clone() },
+        uPulse: { value: 0 },
+        uPearl: { value: 0 }
+      },
+      vertexShader: `
+        uniform float uTime;
+        uniform float uPulse;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        varying float vWave;
+        void main() {
+          float w1 = sin(position.x * 5.0 + uTime * 2.1) * cos(position.y * 5.0 - uTime * 1.7);
+          float w2 = sin(position.z * 6.0 + uTime * 1.5);
+          float disp = (w1 * 0.045 + w2 * 0.025) * (1.0 + uPulse * 1.4);
+          vWave = w1 * 0.5 + 0.5;
+          vec3 displaced = position + normal * disp;
+          vec4 mvPos = modelViewMatrix * vec4(displaced, 1.0);
+          vNormal = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColorA;
+        uniform vec3 uColorB;
+        uniform float uPulse;
+        uniform float uPearl;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        varying float vWave;
+        void main() {
+          float fresnel = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewDir)), 0.0, 1.0), 2.1);
+          vec3 baseCol = mix(uColorB, uColorA, vWave);
+          baseCol = mix(baseCol, vec3(0.95, 0.98, 1.0), uPearl * 0.65);
+          vec3 col = baseCol * (0.75 + fresnel * 1.65) + vec3(0.7, 0.85, 1.0) * uPulse * 0.8;
+          float alpha = clamp(0.18 + fresnel * 0.78 + uPulse * 0.25, 0.0, 0.95);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    });
+    const plasmaMesh = new THREE.Mesh(plasmaGeo, plasmaMat);
+    coreGroup.add(plasmaMesh);
+
+    // 3D Core Halo of Drifting Light Orbs
+    function createCoreHalo() {
+      const count = 240;
+      const positions = new Float32Array(count * 3);
+      const phases = new Float32Array(count);
+      const sizes = new Float32Array(count);
+      for (let i = 0; i < count; i++) {
+        const r = 1.05 + Math.random() * 0.55;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        positions[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
+        positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+        positions[i * 3 + 2] = r * Math.cos(phi);
+        phases[i] = Math.random() * Math.PI * 2;
+        sizes[i] = 1.2 + Math.random() * 2.4;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+      geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uColor: { value: state.curOrb.clone() },
+          uPulse: { value: 0 },
+          uScaleFactor: { value: 1.0 }
+        },
+        vertexShader: `
+          attribute float aPhase;
+          attribute float aSize;
+          uniform float uTime;
+          uniform float uPulse;
+          uniform float uScaleFactor;
+          varying float vGlow;
+          void main() {
+            vec3 p = position;
+            float drift = sin(uTime * 1.1 + aPhase) * 0.07;
+            p *= (1.0 + drift + uPulse * 0.14);
+            vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+            gl_Position = projectionMatrix * mvPos;
+            vGlow = 0.65 + 0.35 * sin(uTime * 2.0 + aPhase * 2.0);
+            gl_PointSize = aSize * uScaleFactor * (130.0 / max(0.3, -mvPos.z));
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          uniform float uPulse;
+          varying float vGlow;
+          void main() {
+            float d = length(gl_PointCoord - 0.5);
+            if (d > 0.5) discard;
+            float soft = pow(1.0 - d * 2.0, 2.4);
+            vec3 col = mix(uColor, vec3(1.0), soft * 0.55 + uPulse * 0.35);
+            gl_FragColor = vec4(col, soft * vGlow * 0.85);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      const pts = new THREE.Points(geo, mat);
+      coreGroup.add(pts);
+      return mat;
+    }
+
+    const coreHaloMat = createCoreHalo();
+
+    // --- 4B. Five Concentric Astrolabe Rings ---
+    const RING_CONFIGS = [
+      { radius: 1.60, bandHeight: 0.28, orbCount: 160, tiltX: 0.35, tiltZ: 0.22, speedY:  0.42, speedX:  0.14, speedZ:  0.08 },
+      { radius: 2.30, bandHeight: 0.34, orbCount: 200, tiltX: -0.52, tiltZ: 0.45, speedY: -0.32, speedX:  0.11, speedZ: -0.09 },
+      { radius: 3.05, bandHeight: 0.40, orbCount: 240, tiltX: 0.72, tiltZ: -0.38, speedY:  0.25, speedX: -0.08, speedZ:  0.12 },
+      { radius: 3.85, bandHeight: 0.44, orbCount: 280, tiltX: -0.28, tiltZ: -0.68, speedY: -0.19, speedX:  0.07, speedZ: -0.06 },
+      { radius: 4.65, bandHeight: 0.48, orbCount: 320, tiltX: 0.16, tiltZ: 0.32, speedY:  0.14, speedX: -0.05, speedZ:  0.04 }
+    ];
+
+    const rings = [];
+
+    RING_CONFIGS.forEach((cfg, idx) => {
+      const ringGroup = new THREE.Group();
+      ringGroup.rotation.set(cfg.tiltX, idx * 0.9, cfg.tiltZ);
+      astrolabeGroup.add(ringGroup);
+
+      // 1. Gossamer Aurora Ribbon Band
+      const bandGeo = new THREE.CylinderGeometry(cfg.radius, cfg.radius, cfg.bandHeight, 128, 1, true);
+      const bandMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uColorA: { value: state.curRingA.clone() },
+          uColorB: { value: state.curRingB.clone() },
+          uPearl: { value: 0 },
+          uRingRadius: { value: cfg.radius },
+          uPulseRadius: { value: 0 },
+          uPulseIntensity: { value: 0 },
+          uSeed: { value: idx * 1.73 + 0.5 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uColorA;
+          uniform vec3 uColorB;
+          uniform float uPearl;
+          uniform float uRingRadius;
+          uniform float uPulseRadius;
+          uniform float uPulseIntensity;
+          uniform float uSeed;
+          varying vec2 vUv;
+
+          void main() {
+            float angle = vUv.x * 6.2831853;
+            // Vertical soft feathering
+            float edgeFade = sin(vUv.y * 3.14159265);
+            edgeFade = pow(max(0.0, edgeFade), 1.5);
+
+            // Flowing aurora curtains
+            float wave1 = sin(angle * 6.0 + uTime * 0.9 + uSeed) * 0.5 + 0.5;
+            float wave2 = sin(angle * 13.0 - uTime * 1.4 + vUv.y * 3.5 + uSeed * 2.0) * 0.5 + 0.5;
+            float shimmer = 0.45 + 0.55 * (wave1 * 0.65 + wave2 * 0.35);
+
+            // Pulse highlight when expanding wave crosses this ring
+            float distToPulse = abs(uRingRadius - uPulseRadius);
+            float pulseHit = exp(-distToPulse * distToPulse * 2.8) * uPulseIntensity;
+
+            vec3 col = mix(uColorA, uColorB, wave1);
+            col = mix(col, vec3(0.96, 0.99, 1.0), uPearl * 0.72);
+            col += vec3(0.8, 0.92, 1.0) * pulseHit * 1.35;
+
+            float alpha = edgeFade * shimmer * (0.28 + pulseHit * 0.62);
+            gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide
+      });
+      const bandMesh = new THREE.Mesh(bandGeo, bandMat);
+      ringGroup.add(bandMesh);
+
+      // 2. Delicate Celestial Arc Ticks
+      const tickCount = 72;
+      const tickVerts = [];
+      for (let i = 0; i < tickCount; i++) {
+        const a = (i / tickCount) * Math.PI * 2;
+        const isMajor = i % 6 === 0;
+        const len = isMajor ? cfg.bandHeight * 0.58 : cfg.bandHeight * 0.24;
+        const x = Math.cos(a) * cfg.radius;
+        const z = Math.sin(a) * cfg.radius;
+        tickVerts.push(x, -len * 0.5, z, x, len * 0.5, z);
+      }
+      const tickGeo = new THREE.BufferGeometry();
+      tickGeo.setAttribute('position', new THREE.Float32BufferAttribute(tickVerts, 3));
+      const tickMat = new THREE.LineBasicMaterial({
+        color: state.curRingA.clone(),
+        transparent: true,
+        opacity: 0.26,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const tickLines = new THREE.LineSegments(tickGeo, tickMat);
+      ringGroup.add(tickLines);
+
+      // 3. Orbiting Soft-Glow Light Orbs
+      const orbAngles = new Float32Array(cfg.orbCount);
+      const orbOffsets = new Float32Array(cfg.orbCount * 3); // [radialJitter, yJitter, phase]
+      const orbSizes = new Float32Array(cfg.orbCount);
+      const orbPositions = new Float32Array(cfg.orbCount * 3);
+
+      for (let i = 0; i < cfg.orbCount; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const rJit = (Math.random() - 0.5) * 0.16;
+        const yJit = (Math.random() - 0.5) * cfg.bandHeight * 1.15;
+        orbAngles[i] = a;
+        orbOffsets[i * 3]     = rJit;
+        orbOffsets[i * 3 + 1] = yJit;
+        orbOffsets[i * 3 + 2] = Math.random() * Math.PI * 2;
+        orbSizes[i] = 1.4 + Math.random() * 2.9;
+
+        const r = cfg.radius + rJit;
+        orbPositions[i * 3]     = Math.cos(a) * r;
+        orbPositions[i * 3 + 1] = yJit;
+        orbPositions[i * 3 + 2] = Math.sin(a) * r;
+      }
+
+      const orbGeo = new THREE.BufferGeometry();
+      orbGeo.setAttribute('position', new THREE.BufferAttribute(orbPositions, 3));
+      orbGeo.setAttribute('aAngle', new THREE.BufferAttribute(orbAngles, 1));
+      orbGeo.setAttribute('aOffset', new THREE.BufferAttribute(orbOffsets, 3));
+      orbGeo.setAttribute('aSize', new THREE.BufferAttribute(orbSizes, 1));
+
+      const orbMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uRadius: { value: cfg.radius },
+          uOrbitDir: { value: idx % 2 === 0 ? 1.0 : -1.0 },
+          uColor: { value: state.curOrb.clone() },
+          uPulseRadius: { value: 0 },
+          uPulseIntensity: { value: 0 },
+          uScaleFactor: { value: 1.0 }
+        },
+        vertexShader: `
+          attribute float aAngle;
+          attribute vec3 aOffset;
+          attribute float aSize;
+          uniform float uTime;
+          uniform float uRadius;
+          uniform float uOrbitDir;
+          uniform float uPulseRadius;
+          uniform float uPulseIntensity;
+          uniform float uScaleFactor;
+          varying float vAlpha;
+          varying float vPulseHit;
+
+          void main() {
+            float angle = aAngle + uTime * 0.28 * uOrbitDir;
+            float r = uRadius + aOffset.x + sin(uTime * 1.3 + aOffset.z) * 0.04;
+            float y = aOffset.y + sin(uTime * 1.8 + aOffset.z * 2.0) * 0.06;
+            vec3 pos = vec3(cos(angle) * r, y, sin(angle) * r);
+
+            float distToPulse = abs(uRadius - uPulseRadius);
+            vPulseHit = exp(-distToPulse * distToPulse * 2.5) * uPulseIntensity;
+
+            vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+            gl_Position = projectionMatrix * mvPos;
+            vAlpha = 0.55 + 0.45 * sin(uTime * 2.2 + aOffset.z);
+            gl_PointSize = aSize * (1.0 + vPulseHit * 0.85) * uScaleFactor * (135.0 / max(0.3, -mvPos.z));
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          varying float vAlpha;
+          varying float vPulseHit;
+          void main() {
+            float d = length(gl_PointCoord - 0.5);
+            if (d > 0.5) discard;
+            float glow = pow(1.0 - d * 2.0, 2.3);
+            vec3 col = mix(uColor, vec3(1.0), glow * 0.55 + vPulseHit * 0.6);
+            gl_FragColor = vec4(col, glow * clamp(vAlpha + vPulseHit * 0.6, 0.0, 1.0));
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      const orbPoints = new THREE.Points(orbGeo, orbMat);
+      ringGroup.add(orbPoints);
+
+      rings.push({
+        group: ringGroup,
+        cfg,
+        bandMat,
+        tickMat,
+        orbMat,
+        orbTime: 0
+      });
+    });
+
+    // --- 4C. Expanding Resonance Pulse Shell ---
+    const pulseShellGeo = new THREE.SphereGeometry(1, 48, 32);
+    const pulseShellMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: state.curCoreA.clone() },
+        uOpacity: { value: 0.0 }
+      },
+      vertexShader: `
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vNormal = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          float rim = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewDir)), 0.0, 1.0), 2.8);
+          gl_FragColor = vec4(mix(uColor, vec3(1.0), 0.45), rim * uOpacity);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    });
+    const pulseShell = new THREE.Mesh(pulseShellGeo, pulseShellMat);
+    pulseShell.visible = false;
+    astrolabeGroup.add(pulseShell);
+
+    // =========================================================
+    // 5. In-XR 3D Floating Status Toast
+    // =========================================================
+    const toastCanvas = document.createElement('canvas');
+    toastCanvas.width = 512;
+    toastCanvas.height = 96;
+    const toastCtx = toastCanvas.getContext('2d');
+    const toastTexture = new THREE.CanvasTexture(toastCanvas);
+    toastTexture.colorSpace = THREE.SRGBColorSpace;
+
+    const toastMat = new THREE.MeshBasicMaterial({
+      map: toastTexture,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false
+    });
+    const toastMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.6), toastMat);
+    toastMesh.position.set(0, -5.6, 0);
+    toastMesh.visible = false;
+    astrolabeGroup.add(toastMesh);
+
+    let toastTimer = 0;
+
+    function showXRToast(message) {
+      if (!state.inXR) return;
+      toastCtx.clearRect(0, 0, 512, 96);
+      // Rounded glass pill
+      toastCtx.fillStyle = 'rgba(10, 16, 32, 0.78)';
+      toastCtx.strokeStyle = 'rgba(150, 225, 255, 0.55)';
+      toastCtx.lineWidth = 3;
+      const r = 34;
+      toastCtx.beginPath();
+      toastCtx.moveTo(r + 8, 12);
+      toastCtx.lineTo(504 - r, 12);
+      toastCtx.quadraticCurveTo(504, 12, 504, 12 + r);
+      toastCtx.lineTo(504, 84 - r);
+      toastCtx.quadraticCurveTo(504, 84, 504 - r, 84);
+      toastCtx.lineTo(r + 8, 84);
+      toastCtx.quadraticCurveTo(8, 84, 8, 84 - r);
+      toastCtx.lineTo(8, 12 + r);
+      toastCtx.quadraticCurveTo(8, 12, r + 8, 12);
+      toastCtx.closePath();
+      toastCtx.fill();
+      toastCtx.stroke();
+
+      toastCtx.fillStyle = '#eef8ff';
+      toastCtx.font = '600 28px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      toastCtx.textAlign = 'center';
+      toastCtx.textBaseline = 'middle';
+      toastCtx.fillText(message, 256, 49);
+
+      toastTexture.needsUpdate = true;
+      toastMesh.visible = true;
+      toastTimer = 2.6;
+    }
+
+    // =========================================================
+    // 6. Actions & UI Synchronization
+    // =========================================================
+    const themeBtns = document.querySelectorAll('.pill-btn[data-theme]');
+    const camBtns = document.querySelectorAll('.cam-btn[data-cam]');
+    const togglePearlEl = document.getElementById('toggle-pearl');
+    const toggleSyzygyEl = document.getElementById('toggle-syzygy');
+    const speedSlider = document.getElementById('speed-slider');
+    const speedValEl = document.getElementById('speed-val');
+
+    function setTheme(index) {
+      state.themeIndex = (index + THEMES.length) % THEMES.length;
+      themeBtns.forEach(b => b.classList.toggle('active', Number(b.dataset.theme) === state.themeIndex));
+      showXRToast(`Theme: ${THEMES[state.themeIndex].name}`);
+    }
+
+    function togglePearl() {
+      state.pearlMode = !state.pearlMode;
+      togglePearlEl.classList.toggle('on', state.pearlMode);
+      showXRToast(state.pearlMode ? 'Pearl-White Luminescence: ON' : 'Pearl-White Luminescence: OFF');
+    }
+
+    function toggleSyzygy() {
+      state.syzygy = !state.syzygy;
+      toggleSyzygyEl.classList.toggle('on', state.syzygy);
+      showXRToast(state.syzygy ? 'Harmonic Alignment: Syzygy' : 'Harmonic Alignment: Free Orbit');
+    }
+
+    function triggerPulse() {
+      state.pulseActive = true;
+      state.pulseRadius = 0.25;
+      state.pulseIntensity = 1.0;
+      pulseShell.visible = true;
+      showXRToast('✦ Resonance Pulse');
+    }
+
+    function setSpeed(val) {
+      state.speed = THREE.MathUtils.clamp(val, 0, 2.5);
+      speedSlider.value = state.speed.toFixed(2);
+      speedValEl.textContent = `${state.speed.toFixed(2)}x`;
+    }
+
+    function setCameraMode(mode) {
+      state.cameraMode = mode;
+      camBtns.forEach(b => b.classList.toggle('active', b.dataset.cam === mode));
+      if (mode === 'core') {
+        camera.position.set(0, 1.0, 4.1);
+        controls.target.set(0, 0, 0);
+      } else if (mode === 'free') {
+        camera.position.set(0, 3.4, 11.2);
+        controls.target.set(0, 0, 0);
+      }
+    }
+
+    // Wire Desktop UI
+    document.getElementById('collapse-btn').addEventListener('click', (e) => {
+      const panel = document.getElementById('ui-panel');
+      const collapsed = panel.classList.toggle('collapsed');
+      e.currentTarget.textContent = collapsed ? '+' : '−';
+    });
+
+    themeBtns.forEach(btn => {
+      btn.addEventListener('click', () => setTheme(Number(btn.dataset.theme)));
+    });
+    document.getElementById('btn-pulse').addEventListener('click', triggerPulse);
+    togglePearlEl.addEventListener('click', togglePearl);
+    toggleSyzygyEl.addEventListener('click', toggleSyzygy);
+    speedSlider.addEventListener('input', (e) => setSpeed(parseFloat(e.target.value)));
+    camBtns.forEach(btn => {
+      btn.addEventListener('click', () => setCameraMode(btn.dataset.cam));
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && e.target.tagName !== 'INPUT') {
+        e.preventDefault();
+        triggerPulse();
+      }
+    });
+
+    // =========================================================
+    // 7. WebXR Session Management (VR + Mixed Reality Passthrough)
+    // =========================================================
+    const btnVR = document.getElementById('btn-vr');
+    const btnAR = document.getElementById('btn-ar');
+    const xrStatusEl = document.getElementById('xr-status');
+
+    async function checkXRSupport() {
+      if (!('xr' in navigator)) {
+        xrStatusEl.textContent = 'WebXR not available in this browser. Open this HTTPS URL in Meta Quest Browser.';
+        return;
+      }
+      try {
+        const [vrOk, arOk] = await Promise.all([
+          navigator.xr.isSessionSupported('immersive-vr').catch(() => false),
+          navigator.xr.isSessionSupported('immersive-ar').catch(() => false)
+        ]);
+        btnVR.disabled = !vrOk;
+        btnAR.disabled = !arOk;
+
+        if (vrOk && arOk) {
+          xrStatusEl.textContent = 'Quest VR & Mixed Reality Passthrough ready.';
+        } else if (vrOk) {
+          xrStatusEl.textContent = 'Immersive VR ready. (Passthrough AR not reported by this device.)';
+        } else if (arOk) {
+          xrStatusEl.textContent = 'Mixed Reality AR ready.';
+        } else {
+          xrStatusEl.textContent = 'Open this HTTPS page in Meta Quest Browser to launch VR or Mixed Reality.';
+        }
+      } catch (err) {
+        xrStatusEl.textContent = 'WebXR requires HTTPS. Open on Meta Quest Browser over HTTPS.';
+      }
+    }
+
+    async function startXR(mode) {
+      if (state.xrSession) {
+        await state.xrSession.end();
+        return;
+      }
+      try {
+        const sessionInit = {
+          optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+        };
+        const session = await navigator.xr.requestSession(mode, sessionInit);
+        state.xrSession = session;
+        state.xrMode = mode;
+        state.inXR = true;
+
+        session.addEventListener('end', () => {
+          state.xrSession = null;
+          state.xrMode = null;
+          state.inXR = false;
+          // Restore desktop layout
+          renderer.setClearColor(0x03050c, 1);
+          spaceBackdrop.visible = true;
+          astrolabeGroup.position.set(0, 0, 0);
+          astrolabeGroup.scale.setScalar(1.0);
+          toastMesh.visible = false;
+          controls.enabled = true;
+          btnVR.textContent = 'Enter VR';
+          btnAR.textContent = 'Enter AR';
+        });
+
+        await renderer.xr.setSession(session);
+        controls.enabled = false;
+
+        // Configure VR vs Mixed Reality Passthrough
+        if (mode === 'immersive-ar') {
+          renderer.setClearColor(0x000000, 0);
+          spaceBackdrop.visible = false;
+        } else {
+          renderer.setClearColor(0x03050c, 1);
+          spaceBackdrop.visible = true;
+        }
+
+        // Real-world ~2.2m scale at eye level
+        state.xrScale = 0.22;
+        state.xrPos.set(0, 1.45, -2.1);
+        astrolabeGroup.position.copy(state.xrPos);
+        astrolabeGroup.scale.setScalar(state.xrScale);
+
+        showXRToast(mode === 'immersive-ar' ? 'Aetherium XR • Mixed Reality' : 'Aetherium XR • Deep Space VR');
+      } catch (err) {
+        xrStatusEl.textContent = `Could not start ${mode}: ${err.message}`;
+      }
+    }
+
+    btnVR.addEventListener('click', () => startXR('immersive-vr'));
+    btnAR.addEventListener('click', () => startXR('immersive-ar'));
+    checkXRSupport();
+
+    // =========================================================
+    // 8. Quest Touch Controllers & Hand Tracking
+    // =========================================================
+    function buildControllerTip() {
+      const group = new THREE.Group();
+      const tipGeo = new THREE.SphereGeometry(0.016, 16, 16);
+      const tipMat = new THREE.MeshBasicMaterial({
+        color: 0xa8e8ff,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending
+      });
+      group.add(new THREE.Mesh(tipGeo, tipMat));
+
+      const rayGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0, -0.35)
+      ]);
+      const rayMat = new THREE.LineBasicMaterial({
+        color: 0x80d4ff,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending
+      });
+      group.add(new THREE.Line(rayGeo, rayMat));
+      return group;
+    }
+
+    function pulseHaptics(controller, intensity = 0.65, duration = 85) {
+      const src = controller.userData.inputSource;
+      if (src && src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators.length > 0) {
+        try {
+          src.gamepad.hapticActuators[0].pulse(intensity, duration);
+        } catch (_) {}
+      }
+    }
+
+    for (let i = 0; i < 2; i++) {
+      const controller = renderer.xr.getController(i);
+      controller.add(buildControllerTip());
+      controller.addEventListener('connected', (event) => {
+        controller.userData.inputSource = event.data;
+        controller.visible = true;
+      });
+      controller.addEventListener('disconnected', () => {
+        controller.userData.inputSource = null;
+        controller.visible = false;
+      });
+      controller.addEventListener('selectstart', () => {
+        triggerPulse();
+        pulseHaptics(controller, 0.72, 95);
+      });
+      controller.addEventListener('squeezestart', () => {
+        togglePearl();
+        pulseHaptics(controller, 0.35, 55);
+      });
+      controller.visible = false;
+      scene.add(controller);
+    }
+
+    function pollXRGamepads(dt) {
+      const session = renderer.xr.getSession();
+      if (!session) return;
+
+      for (const source of session.inputSources) {
+        const gp = source.gamepad;
+        if (!gp) continue;
+
+        const key = source.handedness || 'unknown';
+        const prev = state.prevButtons.get(key) || { b4: false, b5: false };
+
+        // A / X button (index 4) -> Cycle Themes
+        const b4 = Boolean(gp.buttons[4] && gp.buttons[4].pressed);
+        if (b4 && !prev.b4) {
+          setTheme(state.themeIndex + 1);
+        }
+
+        // B / Y button (index 5) -> Toggle Syzygy Alignment
+        const b5 = Boolean(gp.buttons[5] && gp.buttons[5].pressed);
+        if (b5 && !prev.b5) {
+          toggleSyzygy();
+        }
+
+        state.prevButtons.set(key, { b4, b5 });
+
+        // Thumbsticks (Quest standard: axes[2] = X, axes[3] = Y)
+        const axX = gp.axes.length >= 4 ? gp.axes[2] : (gp.axes[0] || 0);
+        const axY = gp.axes.length >= 4 ? gp.axes[3] : (gp.axes[1] || 0);
+        const deadzone = 0.16;
+
+        if (source.handedness === 'left') {
+          if (Math.abs(axX) > deadzone) state.xrPos.x += axX * dt * 1.15;
+          if (Math.abs(axY) > deadzone) state.xrPos.z += axY * dt * 1.15;
+          astrolabeGroup.position.lerp(state.xrPos, 0.25);
+        } else if (source.handedness === 'right') {
+          if (Math.abs(axY) > deadzone) {
+            state.xrScale = THREE.MathUtils.clamp(state.xrScale - axY * dt * 0.22, 0.08, 0.55);
+            astrolabeGroup.scale.setScalar(state.xrScale);
+          }
+          if (Math.abs(axX) > deadzone) {
+            setSpeed(state.speed + axX * dt * 1.1);
+          }
+        }
+      }
+    }
+
+    // =========================================================
+    // 9. Animation Loop
+    // =========================================================
+    const clock = new THREE.Clock();
+    let simTime = 0;
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    renderer.setAnimationLoop(() => {
+      const dt = Math.min(clock.getDelta(), 0.05);
+      simTime += dt * Math.max(0.05, state.speed);
+      const elapsed = clock.elapsedTime;
+
+      // Smooth Theme Cross-Fade
+      const targetTheme = THEMES[state.themeIndex];
+      const lerpAmt = Math.min(1, dt * 3.2);
+      state.curCoreA.lerp(targetTheme.coreA, lerpAmt);
+      state.curCoreB.lerp(targetTheme.coreB, lerpAmt);
+      state.curRingA.lerp(targetTheme.ringA, lerpAmt);
+      state.curRingB.lerp(targetTheme.ringB, lerpAmt);
+      state.curOrb.lerp(state.pearlMode ? PEARL_COLOR : targetTheme.orb, lerpAmt);
+      state.curPearl = THREE.MathUtils.lerp(state.curPearl, state.pearlMode ? 1.0 : 0.0, lerpAmt);
+
+      // Update Resonance Pulse
+      if (state.pulseActive) {
+        state.pulseRadius += dt * 4.4;
+        state.pulseIntensity = Math.max(0, 1.0 - state.pulseRadius / 6.2);
+        pulseShell.scale.setScalar(state.pulseRadius);
+        pulseShellMat.uniforms.uColor.value.copy(state.curCoreA);
+        pulseShellMat.uniforms.uOpacity.value = state.pulseIntensity * 0.45;
+
+        if (state.pulseRadius > 6.4) {
+          state.pulseActive = false;
+          state.pulseIntensity = 0;
+          pulseShell.visible = false;
+        }
+      }
+
+      // Update Core Uniforms
+      const corePulse = state.pulseActive ? Math.max(0, 1.0 - state.pulseRadius / 1.8) : 0;
+      heartMat.uniforms.uTime.value = elapsed;
+      heartMat.uniforms.uColorA.value.copy(state.curCoreA);
+      heartMat.uniforms.uColorB.value.copy(state.curCoreB);
+      heartMat.uniforms.uPulse.value = corePulse;
+
+      plasmaMat.uniforms.uTime.value = simTime;
+      plasmaMat.uniforms.uColorA.value.copy(state.curCoreA);
+      plasmaMat.uniforms.uColorB.value.copy(state.curCoreB);
+      plasmaMat.uniforms.uPulse.value = corePulse;
+      plasmaMat.uniforms.uPearl.value = state.curPearl;
+
+      const pointScale = state.inXR ? state.xrScale * 3.2 : 1.0;
+      coreHaloMat.uniforms.uTime.value = simTime;
+      coreHaloMat.uniforms.uColor.value.copy(state.curOrb);
+      coreHaloMat.uniforms.uPulse.value = corePulse;
+      coreHaloMat.uniforms.uScaleFactor.value = pointScale;
+
+      coreGroup.rotation.y += dt * 0.18 * state.speed;
+
+      // Update 5 Concentric Rings
+      for (const r of rings) {
+        r.orbTime += dt * state.speed;
+
+        if (state.syzygy) {
+          // Smoothly align all rings onto a shared celestial plane
+          r.group.rotation.x = THREE.MathUtils.lerp(r.group.rotation.x, 0.18, dt * 2.4);
+          r.group.rotation.z = THREE.MathUtils.lerp(r.group.rotation.z, 0.0, dt * 2.4);
+          r.group.rotation.y += dt * r.cfg.speedY * state.speed;
+        } else {
+          r.group.rotation.x += dt * r.cfg.speedX * state.speed;
+          r.group.rotation.y += dt * r.cfg.speedY * state.speed;
+          r.group.rotation.z += dt * r.cfg.speedZ * state.speed;
+        }
+
+        r.bandMat.uniforms.uTime.value = r.orbTime;
+        r.bandMat.uniforms.uColorA.value.copy(state.curRingA);
+        r.bandMat.uniforms.uColorB.value.copy(state.curRingB);
+        r.bandMat.uniforms.uPearl.value = state.curPearl;
+        r.bandMat.uniforms.uPulseRadius.value = state.pulseRadius;
+        r.bandMat.uniforms.uPulseIntensity.value = state.pulseIntensity;
+
+        r.tickMat.color.copy(state.pearlMode ? PEARL_COLOR : state.curRingA);
+
+        r.orbMat.uniforms.uTime.value = r.orbTime;
+        r.orbMat.uniforms.uColor.value.copy(state.curOrb);
+        r.orbMat.uniforms.uPulseRadius.value = state.pulseRadius;
+        r.orbMat.uniforms.uPulseIntensity.value = state.pulseIntensity;
+        r.orbMat.uniforms.uScaleFactor.value = pointScale;
+      }
+
+      // Starfield
+      if (spaceBackdrop.visible) {
+        starMat.uniforms.uTime.value = elapsed;
+        spaceBackdrop.rotation.y += dt * 0.008;
+      }
+
+      // XR vs Desktop Camera Updates
+      if (state.inXR) {
+        pollXRGamepads(dt);
+        if (toastTimer > 0) {
+          toastTimer -= dt;
+          toastMat.opacity = Math.min(1, toastTimer * 1.4);
+          toastMesh.lookAt(camera.position);
+          if (toastTimer <= 0) {
+            toastMesh.visible = false;
+          }
+        }
+      } else {
+        if (state.cameraMode === 'cinematic') {
+          const angle = elapsed * 0.14;
+          const targetX = Math.sin(angle) * 11.4;
+          const targetZ = Math.cos(angle) * 11.4;
+          const targetY = 2.6 + Math.sin(elapsed * 0.22) * 1.4;
+          camera.position.x = THREE.MathUtils.lerp(camera.position.x, targetX, dt * 1.2);
+          camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetY, dt * 1.2);
+          camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetZ, dt * 1.2);
+          camera.lookAt(0, 0, 0);
+        } else {
+          controls.update();
+        }
+      }
+
+      renderer.render(scene, camera);
+    });
+  </script>
+</body>
+</html>
+```[cite: 2]
