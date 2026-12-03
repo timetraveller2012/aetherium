@@ -5,561 +5,221 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>Aetherium XR — Celestial Astrolabe</title>
   <style>
-    :root {
-      --bg-glass: rgba(8, 12, 24, 0.62);
-      --border-glass: rgba(180, 215, 255, 0.18);
-      --text-main: #eef5ff;
-      --text-muted: rgba(205, 222, 250, 0.68);
-      --accent: #74d4ff;
-      --accent-glow: rgba(116, 212, 255, 0.35);
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #03050c;
-      color: var(--text-main);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
-    }
-
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-    }
-
-    /* Glassmorphic Control Panel */
-    #ui-panel {
-      position: fixed;
-      top: 18px;
-      right: 18px;
-      width: 316px;
-      max-height: calc(100vh - 36px);
-      overflow-y: auto;
-      background: var(--bg-glass);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid var(--border-glass);
-      border-radius: 18px;
-      padding: 16px 18px;
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      z-index: 20;
-      transition: transform 0.3s ease, opacity 0.3s ease;
-    }
-
-    #ui-panel::-webkit-scrollbar {
-      width: 5px;
-    }
-    #ui-panel::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.18);
-      border-radius: 4px;
-    }
-
-    #ui-panel.collapsed .panel-body {
-      display: none;
-    }
-
-    .panel-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .title-wrap h1 {
-      font-size: 16px;
-      font-weight: 650;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      background: linear-gradient(120deg, #ffffff 10%, #9ce2ff 60%, #c8a8ff 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    .title-wrap p {
-      font-size: 11px;
-      color: var(--text-muted);
-      letter-spacing: 0.04em;
-      margin-top: 2px;
-    }
-
-    .icon-btn {
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: var(--text-main);
-      width: 30px;
-      height: 30px;
-      border-radius: 9px;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-      font-size: 14px;
-      transition: background 0.2s, border-color 0.2s;
-    }
-    .icon-btn:hover {
-      background: rgba(255, 255, 255, 0.16);
-      border-color: rgba(255, 255, 255, 0.3);
-    }
-
-    .panel-body {
-      margin-top: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .section-label {
-      font-size: 10.5px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: var(--text-muted);
-      margin-bottom: 7px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    /* XR Buttons */
-    .xr-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    .xr-btn {
-      padding: 10px 10px;
-      border-radius: 11px;
-      border: 1px solid rgba(125, 215, 255, 0.38);
-      background: linear-gradient(135deg, rgba(64, 156, 255, 0.28), rgba(145, 95, 255, 0.25));
-      color: #ffffff;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-    }
-
-    .xr-btn:hover:not(:disabled) {
-      transform: translateY(-1px);
-      border-color: rgba(165, 232, 255, 0.8);
-      box-shadow: 0 0 18px rgba(105, 195, 255, 0.32);
-    }
-
-    .xr-btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-      background: rgba(255, 255, 255, 0.05);
-      border-color: rgba(255, 255, 255, 0.12);
-    }
-
-    .xr-status {
-      font-size: 10.5px;
-      color: var(--text-muted);
-      margin-top: 6px;
-      line-height: 1.35;
-    }
-
-    /* Theme Grid */
-    .theme-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 7px;
-    }
-
-    .pill-btn {
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: var(--text-main);
-      padding: 8px 10px;
-      border-radius: 10px;
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      display: flex;
-      align-items: center;
-      gap: 7px;
-    }
-
-    .pill-btn:hover {
-      background: rgba(255, 255, 255, 0.12);
-    }
-
-    .pill-btn.active {
-      background: rgba(116, 212, 255, 0.2);
-      border-color: rgba(136, 224, 255, 0.7);
-      box-shadow: 0 0 14px rgba(116, 212, 255, 0.2);
-    }
-
-    .swatch {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      flex-shrink: 0;
-    }
-
-    /* Primary Action Button */
-    .pulse-btn {
-      width: 100%;
-      padding: 10px 14px;
-      border-radius: 11px;
-      border: 1px solid rgba(180, 232, 255, 0.45);
-      background: linear-gradient(90deg, rgba(84, 184, 255, 0.28), rgba(180, 125, 255, 0.28));
-      color: #fff;
-      font-size: 12.5px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .pulse-btn:hover {
-      border-color: #b7ecff;
-      box-shadow: 0 0 22px rgba(120, 210, 255, 0.38);
-    }
-
-    .pulse-btn:active {
-      transform: scale(0.985);
-    }
-
-    /* Toggle Rows */
-    .toggle-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-
-    .toggle-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 10px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      font-size: 12px;
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .toggle-row:hover {
-      background: rgba(255, 255, 255, 0.09);
-    }
-
-    .switch {
-      width: 34px;
-      height: 18px;
-      border-radius: 99px;
-      background: rgba(255, 255, 255, 0.16);
-      position: relative;
-      transition: background 0.25s;
-    }
-
-    .switch::after {
-      content: "";
-      position: absolute;
-      top: 2px;
-      left: 2px;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: #fff;
-      transition: transform 0.25s;
-    }
-
-    .toggle-row.on .switch {
-      background: #64ceff;
-    }
-    .toggle-row.on .switch::after {
-      transform: translateX(16px);
-    }
-
-    /* Slider */
-    input[type="range"] {
-      width: 100%;
-      accent-color: #7ad8ff;
-      cursor: pointer;
-    }
-
-    /* Camera Presets */
-    .cam-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-    }
-
-    .cam-btn {
-      padding: 7px 6px;
-      border-radius: 9px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      background: rgba(255, 255, 255, 0.05);
-      color: var(--text-main);
-      font-size: 11px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.2s;
-      text-align: center;
-    }
-
-    .cam-btn:hover {
-      background: rgba(255, 255, 255, 0.12);
-    }
-
-    .cam-btn.active {
-      background: rgba(116, 212, 255, 0.22);
-      border-color: rgba(136, 224, 255, 0.7);
-    }
-
-    /* Collapsible Quest Guide */
-    details.quest-guide {
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
-      padding-top: 10px;
-      font-size: 11.5px;
-      color: var(--text-muted);
-    }
-
-    details.quest-guide summary {
-      cursor: pointer;
-      color: var(--text-main);
-      font-weight: 600;
-      font-size: 11.5px;
-      list-style: none;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    details.quest-guide summary::after {
-      content: "+";
-      font-size: 14px;
-      opacity: 0.7;
-    }
-    details.quest-guide[open] summary::after {
-      content: "−";
-    }
-
-    .guide-list {
-      margin-top: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      line-height: 1.4;
-    }
-
-    .guide-list b {
-      color: #dff4ff;
-    }
-
-    /* Desktop Hint Badge */
-    #hint-badge {
-      position: fixed;
-      bottom: 16px;
-      left: 18px;
-      padding: 8px 13px;
-      border-radius: 99px;
-      background: rgba(8, 12, 24, 0.55);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(180, 215, 255, 0.15);
-      font-size: 11.5px;
-      color: var(--text-muted);
-      pointer-events: none;
-      z-index: 15;
-    }
-
-    @media (max-width: 600px) {
-      #ui-panel {
-        width: calc(100vw - 24px);
-        right: 12px;
-        top: 12px;
-      }
-      #hint-badge {
-        display: none;
-      }
-    }
+    :root { --bg: rgba(8,12,24,0.64); --bdr: rgba(180,215,255,0.18); --txt: #eef5ff; --mut: rgba(205,222,250,0.68); }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #03050c; color: var(--txt); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #ui { position: fixed; top: 16px; right: 16px; width: 310px; max-height: calc(100vh - 32px); overflow-y: auto; background: var(--bg); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid var(--bdr); border-radius: 16px; padding: 14px 16px; box-shadow: 0 18px 44px rgba(0,0,0,0.55); z-index: 20; }
+    #ui.collapsed .body { display: none; }
+    .hdr { display: flex; align-items: center; justify-content: space-between; }
+    .hdr h1 { font-size: 15px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; background: linear-gradient(120deg,#fff,#9ce2ff,#c8a8ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .hdr p { font-size: 11px; color: var(--mut); margin-top: 2px; }
+    .ibtn { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: var(--txt); width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+    .body { margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+    .lbl { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--mut); margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; }
+    .xr-btn { padding: 9px; border-radius: 10px; border: 1px solid rgba(125,215,255,0.4); background: linear-gradient(135deg,rgba(64,156,255,0.28),rgba(145,95,255,0.25)); color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .xr-btn:disabled { opacity: 0.42; cursor: not-allowed; background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.12); }
+    .status { font-size: 10.5px; color: var(--mut); margin-top: 5px; line-height: 1.35; }
+    .pill { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: var(--txt); padding: 7px 9px; border-radius: 9px; font-size: 11.5px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+    .pill.active, .cbtn.active { background: rgba(116,212,255,0.22); border-color: rgba(136,224,255,0.75); }
+    .sw { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .pbtn { width: 100%; padding: 9px; border-radius: 10px; border: 1px solid rgba(180,232,255,0.45); background: linear-gradient(90deg,rgba(84,184,255,0.28),rgba(180,125,255,0.28)); color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .trow { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; border-radius: 9px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); font-size: 11.5px; cursor: pointer; user-select: none; }
+    .sw-track { width: 32px; height: 17px; border-radius: 99px; background: rgba(255,255,255,0.18); position: relative; transition: 0.2s; }
+    .sw-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; transition: 0.2s; }
+    .trow.on .sw-track { background: #64ceff; }
+    .trow.on .sw-track::after { transform: translateX(15px); }
+    .cbtn { padding: 7px 4px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: var(--txt); font-size: 11px; cursor: pointer; }
+    input[type="range"] { width: 100%; accent-color: #7ad8ff; cursor: pointer; }
+    details { border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px; font-size: 11px; color: var(--mut); }
+    summary { cursor: pointer; color: var(--txt); font-weight: 600; }
+    .glist { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; line-height: 1.35; }
+    .glist b { color: #dff4ff; }
+    #hint { position: fixed; bottom: 14px; left: 16px; padding: 7px 12px; border-radius: 99px; background: rgba(8,12,24,0.55); border: 1px solid rgba(180,215,255,0.15); font-size: 11px; color: var(--mut); pointer-events: none; }
   </style>
-
   <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-      }
-    }
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
   </script>
 </head>
 <body>
-  <div id="ui-panel">
-    <div class="panel-header">
-      <div class="title-wrap">
-        <h1>Aetherium XR</h1>
-        <p>Celestial Astrolabe • WebXR</p>
-      </div>
-      <button id="collapse-btn" class="icon-btn" title="Collapse Panel">−</button>
+  <div id="ui">
+    <div class="hdr">
+      <div><h1>Aetherium XR</h1><p>Celestial Astrolabe • WebXR</p></div>
+      <button id="collapse-btn" class="ibtn">−</button>
     </div>
-
-    <div class="panel-body">
+    <div class="body">
       <div>
-        <div class="section-label"><span>Meta Quest WebXR</span></div>
-        <div class="xr-grid">
+        <div class="lbl"><span>Meta Quest WebXR</span></div>
+        <div class="grid2">
           <button id="btn-vr" class="xr-btn" disabled>Enter VR</button>
           <button id="btn-ar" class="xr-btn" disabled>Enter AR</button>
         </div>
-        <div id="xr-status" class="xr-status">Checking WebXR headset support...</div>
+        <div id="xr-status" class="status">Checking WebXR headset support...</div>
       </div>
 
       <div>
-        <div class="section-label"><span>Visual Theme</span></div>
-        <div class="theme-grid">
-          <button class="pill-btn active" data-theme="0">
-            <span class="swatch" style="background: linear-gradient(135deg,#63d2ff,#7f6bff)"></span>Starlight
-          </button>
-          <button class="pill-btn" data-theme="1">
-            <span class="swatch" style="background: linear-gradient(135deg,#42f5b3,#786bff)"></span>Aurora Veil
-          </button>
-          <button class="pill-btn" data-theme="2">
-            <span class="swatch" style="background: linear-gradient(135deg,#ff6eb4,#ffb27d)"></span>Nebula Rose
-          </button>
-          <button class="pill-btn" data-theme="3">
-            <span class="swatch" style="background: linear-gradient(135deg,#ffd166,#ff6b4a)"></span>Solaris
-          </button>
+        <div class="lbl"><span>Meditation Soundscape</span></div>
+        <div id="toggle-audio" class="trow"><span>Cosmic Drone &amp; 7.5Hz Binaural</span><div class="sw-track"></div></div>
+        <div style="margin-top:7px;">
+          <div class="lbl"><span>Volume</span><span id="vol-val">65%</span></div>
+          <input id="vol-slider" type="range" min="0" max="1" step="0.02" value="0.65" />
         </div>
       </div>
 
       <div>
-        <button id="btn-pulse" class="pulse-btn">✦ Launch Resonance Pulse (Space)</button>
+        <div class="lbl"><span>Visual Theme</span></div>
+        <div class="grid2">
+          <button class="pill active" data-theme="0"><span class="sw" style="background:linear-gradient(135deg,#63d2ff,#7f6bff)"></span>Starlight</button>
+          <button class="pill" data-theme="1"><span class="sw" style="background:linear-gradient(135deg,#42f5b3,#786bff)"></span>Aurora Veil</button>
+          <button class="pill" data-theme="2"><span class="sw" style="background:linear-gradient(135deg,#ff6eb4,#ffb27d)"></span>Nebula Rose</button>
+          <button class="pill" data-theme="3"><span class="sw" style="background:linear-gradient(135deg,#ffd166,#ff6b4a)"></span>Solaris</button>
+        </div>
       </div>
 
-      <div class="toggle-stack">
-        <div id="toggle-pearl" class="toggle-row">
-          <span>Pearl-White Luminescence</span>
-          <div class="switch"></div>
-        </div>
-        <div id="toggle-syzygy" class="toggle-row">
-          <span>Harmonic Alignment (Syzygy)</span>
-          <div class="switch"></div>
-        </div>
+      <button id="btn-pulse" class="pbtn">✦ Resonance Pulse + Chimes (Space)</button>
+
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div id="toggle-pearl" class="trow"><span>Pearl-White Luminescence</span><div class="sw-track"></div></div>
+        <div id="toggle-syzygy" class="trow"><span>Harmonic Alignment (Syzygy)</span><div class="sw-track"></div></div>
       </div>
 
       <div>
-        <div class="section-label">
-          <span>Flow &amp; Orbit Speed</span>
-          <span id="speed-val">1.0x</span>
-        </div>
+        <div class="lbl"><span>Flow &amp; Orbit Speed</span><span id="speed-val">1.0x</span></div>
         <input id="speed-slider" type="range" min="0" max="2.5" step="0.05" value="1.0" />
       </div>
 
       <div>
-        <div class="section-label"><span>Camera Preset</span></div>
-        <div class="cam-grid">
-          <button class="cam-btn active" data-cam="cinematic">Cinematic</button>
-          <button class="cam-btn" data-cam="free">Free Orbit</button>
-          <button class="cam-btn" data-cam="core">Core Focus</button>
+        <div class="lbl"><span>Camera Preset</span></div>
+        <div class="grid3">
+          <button class="cbtn active" data-cam="cinematic">Cinematic</button>
+          <button class="cbtn" data-cam="free">Free Orbit</button>
+          <button class="cbtn" data-cam="core">Core Focus</button>
         </div>
       </div>
 
-      <details class="quest-guide">
+      <details>
         <summary>Quest Controller Map</summary>
-        <div class="guide-list">
-          <div><b>Trigger / Pinch:</b> Resonance Pulse (haptics)</div>
-          <div><b>Grip:</b> Toggle Pearl-White Luminescence</div>
-          <div><b>A / X Button:</b> Cycle Visual Themes</div>
-          <div><b>B / Y Button:</b> Toggle Syzygy Alignment</div>
-          <div><b>Left Stick:</b> Move Astrolabe in Room</div>
-          <div><b>Right Stick:</b> Scale (Up/Down) &amp; Speed (L/R)</div>
+        <div class="glist">
+          <div><b>Trigger / Pinch:</b> Resonance Pulse + Chimes</div>
+          <div><b>Grip:</b> Pearl-White Luminescence</div>
+          <div><b>A / X:</b> Cycle Themes • <b>B / Y:</b> Syzygy</div>
+          <div><b>Left Stick:</b> Move • <b>Right Stick:</b> Scale &amp; Speed</div>
         </div>
       </details>
     </div>
   </div>
-
-  <div id="hint-badge">Drag to Orbit • Scroll to Zoom • Space for Resonance Pulse</div>
+  <div id="hint">Drag to Orbit • Scroll to Zoom • Space for Resonance Pulse</div>
 
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-    // =========================================================
-    // 1. Themes & Application State
-    // =========================================================
-    const THEMES = [
-      {
-        name: 'Starlight',
-        coreA: new THREE.Color('#4bc8ff'),
-        coreB: new THREE.Color('#6a4cff'),
-        ringA: new THREE.Color('#38b6ff'),
-        ringB: new THREE.Color('#9570ff'),
-        orb:   new THREE.Color('#8ee0ff')
-      },
-      {
-        name: 'Aurora Veil',
-        coreA: new THREE.Color('#2be8a8'),
-        coreB: new THREE.Color('#4c6bff'),
-        ringA: new THREE.Color('#20d99b'),
-        ringB: new THREE.Color('#8f5cff'),
-        orb:   new THREE.Color('#8effdd')
-      },
-      {
-        name: 'Nebula Rose',
-        coreA: new THREE.Color('#ff5ca8'),
-        coreB: new THREE.Color('#8c4cff'),
-        ringA: new THREE.Color('#ff66a3'),
-        ringB: new THREE.Color('#ffa66b'),
-        orb:   new THREE.Color('#ffb8df')
-      },
-      {
-        name: 'Solaris',
-        coreA: new THREE.Color('#ffc952'),
-        coreB: new THREE.Color('#ff5533'),
-        ringA: new THREE.Color('#ffb340'),
-        ringB: new THREE.Color('#ff6b38'),
-        orb:   new THREE.Color('#ffe099')
+    // === 1. Procedural Meditation Audio (Web Audio API) ===
+    class MeditationAudio {
+      constructor() { this.ctx = null; this.master = null; this.playing = false; this.vol = 0.65; this.chimeBus = null; }
+      init() {
+        if (this.ctx) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.0001;
+        this.master.connect(this.ctx.destination);
+
+        // Breathing lowpass pad
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 340; lp.Q.value = 1.4;
+        lp.connect(this.master);
+
+        const lfo = this.ctx.createOscillator(), lfoG = this.ctx.createGain();
+        lfo.frequency.value = 0.14; lfoG.gain.value = 150;
+        lfo.connect(lfoG); lfoG.connect(lp.frequency); lfo.start();
+
+        [68.05, 136.1, 204.15, 272.2, 340.25].forEach((f, i) => {
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner();
+          o.type = i < 2 ? 'sine' : 'triangle';
+          o.frequency.value = f;
+          o.detune.value = (i % 2 ? -1 : 1) * i * 2.2;
+          g.gain.value = i === 0 ? 0.18 : i === 1 ? 0.14 : 0.045 / i;
+          p.pan.value = (i - 2) * 0.22;
+          o.connect(g); g.connect(p); p.connect(lp); o.start();
+        });
+
+        // 7.5 Hz Theta/Alpha Binaural Layer (144 Hz L / 151.5 Hz R)
+        const bg = this.ctx.createGain(); bg.gain.value = 0.055; bg.connect(this.master);
+        [[144.0, -1], [151.5, 1]].forEach(([f, pan]) => {
+          const o = this.ctx.createOscillator(), p = this.ctx.createStereoPanner();
+          o.type = 'sine'; o.frequency.value = f; p.pan.value = pan;
+          o.connect(p); p.connect(bg); o.start();
+        });
+
+        // Shimmering Delay Bus for Resonance Chimes
+        this.chimeBus = this.ctx.createGain(); this.chimeBus.gain.value = 0.42;
+        const dly = this.ctx.createDelay(1.2); dly.delayTime.value = 0.42;
+        const fb = this.ctx.createGain(); fb.gain.value = 0.46;
+        const df = this.ctx.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 1800;
+        this.chimeBus.connect(this.master);
+        this.chimeBus.connect(dly); dly.connect(df); df.connect(fb); fb.connect(dly); df.connect(this.master);
       }
+      start() {
+        this.init();
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        this.playing = true;
+        this.master.gain.setTargetAtTime(this.vol, this.ctx.currentTime, 0.8);
+      }
+      stop() {
+        if (!this.ctx) return;
+        this.playing = false;
+        this.master.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.45);
+      }
+      setVolume(v) {
+        this.vol = v;
+        if (this.ctx && this.playing) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.15);
+      }
+      playChime(themeIdx = 0) {
+        if (!this.ctx || !this.playing) return;
+        const scales = [
+          [272.2, 340.25, 408.3, 544.4, 680.5],
+          [256.0, 320.0, 384.0, 480.0, 640.0],
+          [288.0, 360.0, 432.0, 540.0, 648.0],
+          [264.0, 330.0, 396.0, 528.0, 660.0]
+        ];
+        const notes = scales[themeIdx % scales.length], now = this.ctx.currentTime;
+        for (let i = 0; i < 3; i++) {
+          const o = this.ctx.createOscillator(), e = this.ctx.createGain(), p = this.ctx.createStereoPanner();
+          o.type = 'sine';
+          o.frequency.value = notes[Math.floor(Math.random() * notes.length)];
+          p.pan.value = (Math.random() - 0.5) * 1.4;
+          const t0 = now + i * 0.14;
+          e.gain.setValueAtTime(0.0001, t0);
+          e.gain.exponentialRampToValueAtTime(0.18, t0 + 0.08);
+          e.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.4);
+          o.connect(e); e.connect(p); p.connect(this.chimeBus);
+          o.start(t0); o.stop(t0 + 3.6);
+        }
+      }
+    }
+    const audio = new MeditationAudio();
+
+    // === 2. Themes & State ===
+    const THEMES = [
+      { name: 'Starlight',   cA: new THREE.Color('#4bc8ff'), cB: new THREE.Color('#6a4cff'), rA: new THREE.Color('#38b6ff'), rB: new THREE.Color('#9570ff'), orb: new THREE.Color('#8ee0ff') },
+      { name: 'Aurora Veil', cA: new THREE.Color('#2be8a8'), cB: new THREE.Color('#4c6bff'), rA: new THREE.Color('#20d99b'), rB: new THREE.Color('#8f5cff'), orb: new THREE.Color('#8effdd') },
+      { name: 'Nebula Rose', cA: new THREE.Color('#ff5ca8'), cB: new THREE.Color('#8c4cff'), rA: new THREE.Color('#ff66a3'), rB: new THREE.Color('#ffa66b'), orb: new THREE.Color('#ffb8df') },
+      { name: 'Solaris',     cA: new THREE.Color('#ffc952'), cB: new THREE.Color('#ff5533'), rA: new THREE.Color('#ffb340'), rB: new THREE.Color('#ff6b38'), orb: new THREE.Color('#ffe099') }
     ];
+    const PEARL = new THREE.Color('#eef7ff');
 
-    const PEARL_COLOR = new THREE.Color('#eef7ff');
-
-    const state = {
-      themeIndex: 0,
-      pearlMode: false,
-      syzygy: false,
-      speed: 1.0,
-      cameraMode: 'cinematic',
-      curCoreA: THEMES[0].coreA.clone(),
-      curCoreB: THEMES[0].coreB.clone(),
-      curRingA: THEMES[0].ringA.clone(),
-      curRingB: THEMES[0].ringB.clone(),
-      curOrb:   THEMES[0].orb.clone(),
-      curPearl: 0.0,
-      pulseActive: false,
-      pulseRadius: 0.0,
-      pulseIntensity: 0.0,
-      inXR: false,
-      xrMode: null,
-      xrSession: null,
-      xrScale: 0.30,
-      xrPos: new THREE.Vector3(0, 1.45, -2.5),
-      prevButtons: new Map()
+    const S = {
+      theme: 0, pearl: false, syzygy: false, speed: 1.0, cam: 'cinematic',
+      cA: THEMES[0].cA.clone(), cB: THEMES[0].cB.clone(), rA: THEMES[0].rA.clone(), rB: THEMES[0].rB.clone(), orb: THEMES[0].orb.clone(), curPearl: 0,
+      pulse: false, pulseR: 0, pulseI: 0,
+      inXR: false, xrSession: null, xrScale: 0.30, xrPos: new THREE.Vector3(0, 1.45, -2.5), prevBtns: new Map()
     };
 
-    // =========================================================
-    // 2. Renderer, Scene & Camera
-    // =========================================================
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: true,
-      powerPreference: 'high-performance'
-    });
+    // === 3. Renderer, Scene & Camera ===
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -569,824 +229,365 @@
     document.body.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-
-    const camera = new THREE.PerspectiveCamera(
-      52,
-      window.innerWidth / window.innerHeight,
-      0.05,
-      200
-    );
+    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.05, 260);
     camera.position.set(0, 3.4, 11.2);
-
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.055;
-    controls.minDistance = 2.4;
-    controls.maxDistance = 26;
-    controls.target.set(0, 0, 0);
+    controls.enableDamping = true; controls.dampingFactor = 0.055; controls.minDistance = 2.4; controls.maxDistance = 28;
 
-    // =========================================================
-    // 3. Deep-Space Backdrop (Hidden in Mixed Reality AR)
-    // =========================================================
-    const spaceBackdrop = new THREE.Group();
-    scene.add(spaceBackdrop);
+    // === 4. Deep-Space Backdrop: Stars, Spiral Galaxies & Planets ===
+    const space = new THREE.Group();
+    scene.add(space);
 
-    function createStarfield() {
-      const count = 1800;
-      const positions = new Float32Array(count * 3);
-      const sizes = new Float32Array(count);
-      const phases = new Float32Array(count);
-
-      for (let i = 0; i < count; i++) {
-        const r = 34 + Math.random() * 65;
-        const theta = Math.random() * Math.PI * 2;
-        const phi = Math.acos(2 * Math.random() - 1);
-        positions[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
-        positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
-        positions[i * 3 + 2] = r * Math.cos(phi);
-        sizes[i] = 0.7 + Math.random() * 2.0;
-        phases[i] = Math.random() * Math.PI * 2;
+    // 4A. Starfield
+    const starMat = (() => {
+      const n = 1800, pos = new Float32Array(n * 3), sz = new Float32Array(n), ph = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const r = 45 + Math.random() * 85, th = Math.random() * Math.PI * 2, phi = Math.acos(2 * Math.random() - 1);
+        pos[i*3] = r*Math.sin(phi)*Math.cos(th); pos[i*3+1] = r*Math.sin(phi)*Math.sin(th); pos[i*3+2] = r*Math.cos(phi);
+        sz[i] = 0.7 + Math.random() * 2.0; ph[i] = Math.random() * Math.PI * 2;
       }
-
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
-      geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
-
-      const mat = new THREE.ShaderMaterial({
-        uniforms: {
-          uTime: { value: 0 },
-          uTint: { value: new THREE.Color('#cce8ff') }
-        },
-        vertexShader: `
-          attribute float aSize;
-          attribute float aPhase;
-          uniform float uTime;
-          varying float vAlpha;
-          void main() {
-            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-            gl_Position = projectionMatrix * mvPos;
-            float twinkle = 0.55 + 0.45 * sin(uTime * 1.4 + aPhase);
-            vAlpha = twinkle;
-            gl_PointSize = clamp(aSize * (120.0 / max(1.0, -mvPos.z)), 1.0, 5.0);
-          }
-        `,
-        fragmentShader: `
-          uniform vec3 uTint;
-          varying float vAlpha;
-          void main() {
-            float d = length(gl_PointCoord - 0.5);
-            if (d > 0.5) discard;
-            float glow = pow(1.0 - d * 2.0, 2.4);
-            gl_FragColor = vec4(uTint, glow * vAlpha * 0.8);
-          }
-        `,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
+      g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
+      const m = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 } },
+        vertexShader: `attribute float aSize,aPhase; uniform float uTime; varying float vA;
+          void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv;
+          vA=.55+.45*sin(uTime*1.4+aPhase); gl_PointSize=clamp(aSize*(120./max(1.,-mv.z)),1.,4.5); }`,
+        fragmentShader: `varying float vA; void main(){ float d=length(gl_PointCoord-.5); if(d>.5)discard;
+          gl_FragColor=vec4(.8,.91,1.,pow(1.-d*2.,2.4)*vA*.8); }`,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
       });
+      space.add(new THREE.Points(g, m));
+      return m;
+    })();
 
-      const stars = new THREE.Points(geo, mat);
-      spaceBackdrop.add(stars);
-      return mat;
+    // 4B. 3 Luminous Spiral Galaxies
+    const galaxies = [];
+    function addGalaxy(pos, rot, radius, branches, spin, cIn, cOut, spinSpeed) {
+      const n = 1100, p = new Float32Array(n*3), c = new Float32Array(n*3), sz = new Float32Array(n);
+      const a = new THREE.Color(cIn), b = new THREE.Color(cOut), t = new THREE.Color();
+      for (let i = 0; i < n; i++) {
+        const r = Math.pow(Math.random(), 1.65) * radius;
+        const ang = ((i % branches) / branches) * Math.PI * 2 + r * spin;
+        const sp = (Math.random() - 0.5) * (0.4 + r * 0.14);
+        p[i*3] = Math.cos(ang)*r + (Math.random()-0.5)*sp;
+        p[i*3+1] = (Math.random()-0.5)*(0.35 + r*0.06);
+        p[i*3+2] = Math.sin(ang)*r + (Math.random()-0.5)*sp;
+        t.copy(a).lerp(b, r / radius);
+        c[i*3] = t.r; c[i*3+1] = t.g; c[i*3+2] = t.b;
+        sz[i] = 1.2 + Math.random() * 2.4;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
+      const m = new THREE.ShaderMaterial({
+        vertexShader: `attribute float aSize; varying vec3 vC; void main(){ vC=color;
+          vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv;
+          gl_PointSize=clamp(aSize*(150./max(1.,-mv.z)),1.5,9.); }`,
+        fragmentShader: `varying vec3 vC; void main(){ float d=length(gl_PointCoord-.5); if(d>.5)discard;
+          gl_FragColor=vec4(vC,pow(1.-d*2.,2.6)*.62); }`,
+        vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      const mesh = new THREE.Points(g, m);
+      mesh.position.set(...pos); mesh.rotation.set(...rot);
+      space.add(mesh); galaxies.push({ mesh, spinSpeed });
     }
+    addGalaxy([-26, 14, -34], [0.85, 0.3, -0.4], 13, 3, 0.42, '#ffe7c2', '#6d5cff', 0.035);
+    addGalaxy([30, -10, -28], [-0.65, -0.4, 0.5], 11, 4, 0.38, '#c8f6ff', '#2de0b0', -0.028);
+    addGalaxy([6, 22, 32], [1.1, 0.2, 0.2], 14, 3, 0.35, '#ffd4ec', '#ff66a8', 0.024);
 
-    const starMat = createStarfield();
+    // 4C. 5 Orbiting Planets with Atmospheric Fresnel Glow
+    const planets = [];
+    function addPlanet(o) {
+      const grp = new THREE.Group();
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { uA: { value: new THREE.Color(o.cA) }, uB: { value: new THREE.Color(o.cB) }, uRim: { value: new THREE.Color(o.rim) }, uBands: { value: o.bands }, uTime: { value: 0 } },
+        vertexShader: `varying vec3 vN,vV,vP; void main(){ vP=position; vec4 mv=modelViewMatrix*vec4(position,1.);
+          vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+        fragmentShader: `uniform vec3 uA,uB,uRim; uniform float uBands,uTime; varying vec3 vN,vV,vP;
+          void main(){ vec3 n=normalize(vN),v=normalize(vV),l=normalize(vec3(.7,.5,.6));
+          float diff=clamp(dot(n,l)*.75+.32,.12,1.);
+          float sw=sin(vP.y*uBands+sin(vP.x*2.5+uTime*.25)*1.4)*.5+.5;
+          float fr=pow(1.-clamp(dot(n,v),0.,1.),2.8);
+          gl_FragColor=vec4(mix(uA,uB,sw)*diff+uRim*fr*.95,1.); }`
+      });
+      grp.add(new THREE.Mesh(new THREE.SphereGeometry(o.r, 32, 32), mat));
+      if (o.ring) {
+        const rm = new THREE.ShaderMaterial({
+          uniforms: { uC: { value: new THREE.Color(o.ring) } },
+          vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+          fragmentShader: `uniform vec3 uC; varying vec2 vUv; void main(){ float r=length(vUv-.5)*2.;
+            float b=.55+.45*sin(r*42.); float f=smoothstep(.58,.72,r)*(1.-smoothstep(.9,1.,r));
+            gl_FragColor=vec4(uC,f*b*.55); }`,
+          transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+        });
+        const rMesh = new THREE.Mesh(new THREE.RingGeometry(o.r * 1.45, o.r * 2.35, 64), rm);
+        rMesh.rotation.set(Math.PI * 0.46, 0.28, 0);
+        grp.add(rMesh);
+      }
+      space.add(grp);
+      planets.push({ grp, mat, or: o.or, os: o.os, ang: o.ang, el: o.el, spin: o.spin });
+    }
+    addPlanet({ r: 1.9, or: 21, os: 0.025, ang: 0.65, el: 4.5, spin: 0.12, cA: '#3c6dff', cB: '#18c2e8', rim: '#82ebff', bands: 4.5, ring: '#98d8ff' });
+    addPlanet({ r: 2.6, or: 29, os: -0.018, ang: 2.35, el: -3.2, spin: 0.08, cA: '#d97a42', cB: '#f5be7a', rim: '#ffd99e', bands: 7.0, ring: '#ffcf91' });
+    addPlanet({ r: 1.4, or: 17, os: 0.036, ang: 4.1, el: 2.2, spin: 0.16, cA: '#8b3dff', cB: '#ff5ea8', rim: '#ffb0dc', bands: 3.5 });
+    addPlanet({ r: 1.65, or: 24, os: 0.022, ang: 5.3, el: -5.8, spin: 0.11, cA: '#139c7d', cB: '#4cf2c2', rim: '#a6ffea', bands: 5.5 });
+    addPlanet({ r: 1.15, or: 15, os: -0.042, ang: 1.45, el: -2.0, spin: 0.2, cA: '#6476a8', cB: '#b9c8f0', rim: '#dce8ff', bands: 2.5 });
 
-    // =========================================================
-    // 4. Astrolabe Root Group
-    // =========================================================
-    const astrolabeGroup = new THREE.Group();
-    scene.add(astrolabeGroup);
+    // === 5. Astrolabe Root Group ===
+    const astro = new THREE.Group();
+    scene.add(astro);
+    const coreGrp = new THREE.Group();
+    astro.add(coreGrp);
 
-    // --- 4A. Central Harmonic Energy Core ---
-    const coreGroup = new THREE.Group();
-    astrolabeGroup.add(coreGroup);
-
-    // Inner luminous heart
-    const heartGeo = new THREE.SphereGeometry(0.42, 48, 48);
     const heartMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-        uColorA: { value: state.curCoreA.clone() },
-        uColorB: { value: state.curCoreB.clone() },
-        uPulse: { value: 0 }
-      },
-      vertexShader: `
-        varying vec3 vNormal;
-        varying vec3 vViewDir;
-        void main() {
-          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-          vNormal = normalize(normalMatrix * normal);
-          vViewDir = normalize(-mvPos.xyz);
-          gl_Position = projectionMatrix * mvPos;
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uColorA;
-        uniform vec3 uColorB;
-        uniform float uPulse;
-        varying vec3 vNormal;
-        varying vec3 vViewDir;
-        void main() {
-          float ndotv = clamp(dot(normalize(vNormal), normalize(vViewDir)), 0.0, 1.0);
-          vec3 col = mix(uColorB, uColorA, pow(ndotv, 1.2));
-          col = mix(col, vec3(1.0), pow(ndotv, 3.2) * 0.75);
-          col += vec3(0.35, 0.45, 0.6) * uPulse;
-          gl_FragColor = vec4(col, 0.75);
-        }
-      `,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending
+      uniforms: { uA: { value: S.cA.clone() }, uB: { value: S.cB.clone() }, uP: { value: 0 } },
+      vertexShader: `varying vec3 vN,vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+      fragmentShader: `uniform vec3 uA,uB; uniform float uP; varying vec3 vN,vV; void main(){
+        float d=clamp(dot(normalize(vN),normalize(vV)),0.,1.);
+        vec3 col=mix(mix(uB,uA,pow(d,1.2)),vec3(1.),pow(d,3.2)*.75)+vec3(.35,.45,.6)*uP;
+        gl_FragColor=vec4(col,.75); }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
     });
-    const heartMesh = new THREE.Mesh(heartGeo, heartMat);
-    coreGroup.add(heartMesh);
+    coreGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 48, 48), heartMat));
 
-    // Undulating Fresnel Plasma Shell
-    const plasmaGeo = new THREE.SphereGeometry(0.86, 64, 64);
     const plasmaMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-        uColorA: { value: state.curCoreA.clone() },
-        uColorB: { value: state.curCoreB.clone() },
-        uPulse: { value: 0 },
-        uPearl: { value: 0 }
-      },
-      vertexShader: `
-        uniform float uTime;
-        uniform float uPulse;
-        varying vec3 vNormal;
-        varying vec3 vViewDir;
-        varying float vWave;
-        void main() {
-          float w1 = sin(position.x * 5.0 + uTime * 2.1) * cos(position.y * 5.0 - uTime * 1.7);
-          float w2 = sin(position.z * 6.0 + uTime * 1.5);
-          float disp = (w1 * 0.045 + w2 * 0.025) * (1.0 + uPulse * 1.4);
-          vWave = w1 * 0.5 + 0.5;
-          vec3 displaced = position + normal * disp;
-          vec4 mvPos = modelViewMatrix * vec4(displaced, 1.0);
-          vNormal = normalize(normalMatrix * normal);
-          vViewDir = normalize(-mvPos.xyz);
-          gl_Position = projectionMatrix * mvPos;
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uColorA;
-        uniform vec3 uColorB;
-        uniform float uPulse;
-        uniform float uPearl;
-        varying vec3 vNormal;
-        varying vec3 vViewDir;
-        varying float vWave;
-        void main() {
-          float fresnel = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewDir)), 0.0, 1.0), 2.4);
-          vec3 baseCol = mix(uColorB, uColorA, vWave);
-          baseCol = mix(baseCol, vec3(0.95, 0.98, 1.0), uPearl * 0.6);
-          vec3 col = baseCol * (0.55 + fresnel * 1.1) + vec3(0.5, 0.7, 0.9) * uPulse * 0.6;
-          float alpha = clamp(0.10 + fresnel * 0.55 + uPulse * 0.2, 0.0, 0.72);
-          gl_FragColor = vec4(col, alpha);
-        }
-      `,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide
+      uniforms: { uTime: { value: 0 }, uA: { value: S.cA.clone() }, uB: { value: S.cB.clone() }, uP: { value: 0 }, uPearl: { value: 0 } },
+      vertexShader: `uniform float uTime,uP; varying vec3 vN,vV; varying float vW; void main(){
+        float w1=sin(position.x*5.+uTime*2.1)*cos(position.y*5.-uTime*1.7), w2=sin(position.z*6.+uTime*1.5);
+        vW=w1*.5+.5; vec3 p=position+normal*(w1*.045+w2*.025)*(1.+uP*1.4);
+        vec4 mv=modelViewMatrix*vec4(p,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+      fragmentShader: `uniform vec3 uA,uB; uniform float uP,uPearl; varying vec3 vN,vV; varying float vW; void main(){
+        float fr=pow(1.-clamp(dot(normalize(vN),normalize(vV)),0.,1.),2.4);
+        vec3 b=mix(mix(uB,uA,vW),vec3(.95,.98,1.),uPearl*.6);
+        gl_FragColor=vec4(b*(.55+fr*1.1)+vec3(.5,.7,.9)*uP*.6, clamp(.1+fr*.55+uP*.2,0.,.72)); }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
     });
-    const plasmaMesh = new THREE.Mesh(plasmaGeo, plasmaMat);
-    coreGroup.add(plasmaMesh);
+    coreGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.86, 64, 64), plasmaMat));
 
-    // 3D Core Halo of Drifting Light Orbs
-    function createCoreHalo() {
-      const count = 220;
-      const positions = new Float32Array(count * 3);
-      const phases = new Float32Array(count);
-      const sizes = new Float32Array(count);
-      for (let i = 0; i < count; i++) {
-        const r = 1.05 + Math.random() * 0.55;
-        const theta = Math.random() * Math.PI * 2;
-        const phi = Math.acos(2 * Math.random() - 1);
-        positions[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
-        positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
-        positions[i * 3 + 2] = r * Math.cos(phi);
-        phases[i] = Math.random() * Math.PI * 2;
-        sizes[i] = 1.0 + Math.random() * 1.8;
+    const coreHaloMat = (() => {
+      const n = 220, pos = new Float32Array(n*3), ph = new Float32Array(n), sz = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const r = 1.05 + Math.random()*0.55, th = Math.random()*Math.PI*2, phi = Math.acos(2*Math.random()-1);
+        pos[i*3]=r*Math.sin(phi)*Math.cos(th); pos[i*3+1]=r*Math.sin(phi)*Math.sin(th); pos[i*3+2]=r*Math.cos(phi);
+        ph[i]=Math.random()*Math.PI*2; sz[i]=1.0+Math.random()*1.8;
       }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
-      geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
-
-      const mat = new THREE.ShaderMaterial({
-        uniforms: {
-          uTime: { value: 0 },
-          uColor: { value: state.curOrb.clone() },
-          uPulse: { value: 0 },
-          uScaleFactor: { value: 1.0 },
-          uMaxPointSize: { value: 18.0 }
-        },
-        vertexShader: `
-          attribute float aPhase;
-          attribute float aSize;
-          uniform float uTime;
-          uniform float uPulse;
-          uniform float uScaleFactor;
-          uniform float uMaxPointSize;
-          varying float vGlow;
-          void main() {
-            vec3 p = position;
-            float drift = sin(uTime * 1.1 + aPhase) * 0.07;
-            p *= (1.0 + drift + uPulse * 0.14);
-            vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
-            gl_Position = projectionMatrix * mvPos;
-            vGlow = 0.55 + 0.45 * sin(uTime * 2.0 + aPhase * 2.0);
-            float rawSize = aSize * uScaleFactor * (85.0 / max(0.5, -mvPos.z));
-            gl_PointSize = clamp(rawSize, 1.5, uMaxPointSize);
-          }
-        `,
-        fragmentShader: `
-          uniform vec3 uColor;
-          uniform float uPulse;
-          varying float vGlow;
-          void main() {
-            float d = length(gl_PointCoord - 0.5);
-            if (d > 0.5) discard;
-            float core = pow(1.0 - d * 2.0, 3.2);
-            vec3 col = mix(uColor, vec3(1.0), core * 0.45 + uPulse * 0.3);
-            gl_FragColor = vec4(col, core * vGlow * 0.62);
-          }
-        `,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
+      g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
+      const m = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uC: { value: S.orb.clone() }, uP: { value: 0 }, uSF: { value: 1 }, uMax: { value: 18 } },
+        vertexShader: `attribute float aPhase,aSize; uniform float uTime,uP,uSF,uMax; varying float vG;
+          void main(){ vec3 p=position*(1.+sin(uTime*1.1+aPhase)*.07+uP*.14);
+          vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv;
+          vG=.55+.45*sin(uTime*2.+aPhase*2.); gl_PointSize=clamp(aSize*uSF*(85./max(.5,-mv.z)),1.5,uMax); }`,
+        fragmentShader: `uniform vec3 uC; uniform float uP; varying float vG; void main(){
+          float d=length(gl_PointCoord-.5); if(d>.5)discard; float c=pow(1.-d*2.,3.2);
+          gl_FragColor=vec4(mix(uC,vec3(1.),c*.45+uP*.3),c*vG*.62); }`,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
       });
+      coreGrp.add(new THREE.Points(g, m));
+      return m;
+    })();
 
-      const pts = new THREE.Points(geo, mat);
-      coreGroup.add(pts);
-      return mat;
-    }
-
-    const coreHaloMat = createCoreHalo();
-
-    // --- 4B. Five Concentric Astrolabe Rings ---
-    const RING_CONFIGS = [
-      { radius: 1.60, bandHeight: 0.24, orbCount: 140, tiltX: 0.35, tiltZ: 0.22, speedY:  0.42, speedX:  0.14, speedZ:  0.08 },
-      { radius: 2.30, bandHeight: 0.30, orbCount: 180, tiltX: -0.52, tiltZ: 0.45, speedY: -0.32, speedX:  0.11, speedZ: -0.09 },
-      { radius: 3.05, bandHeight: 0.34, orbCount: 210, tiltX: 0.72, tiltZ: -0.38, speedY:  0.25, speedX: -0.08, speedZ:  0.12 },
-      { radius: 3.85, bandHeight: 0.38, orbCount: 240, tiltX: -0.28, tiltZ: -0.68, speedY: -0.19, speedX:  0.07, speedZ: -0.06 },
-      { radius: 4.65, bandHeight: 0.42, orbCount: 280, tiltX: 0.16, tiltZ: 0.32, speedY:  0.14, speedX: -0.05, speedZ:  0.04 }
+    // 5 Concentric Astrolabe Rings
+    const RCFGS = [
+      { r: 1.60, h: 0.24, n: 140, tx: 0.35, tz: 0.22, sy: 0.42, sx: 0.14, sz: 0.08 },
+      { r: 2.30, h: 0.30, n: 180, tx: -0.52, tz: 0.45, sy: -0.32, sx: 0.11, sz: -0.09 },
+      { r: 3.05, h: 0.34, n: 210, tx: 0.72, tz: -0.38, sy: 0.25, sx: -0.08, sz: 0.12 },
+      { r: 3.85, h: 0.38, n: 240, tx: -0.28, tz: -0.68, sy: -0.19, sx: 0.07, sz: -0.06 },
+      { r: 4.65, h: 0.42, n: 280, tx: 0.16, tz: 0.32, sy: 0.14, sx: -0.05, sz: 0.04 }
     ];
+    const rings = RCFGS.map((cfg, idx) => {
+      const grp = new THREE.Group();
+      grp.rotation.set(cfg.tx, idx * 0.9, cfg.tz);
+      astro.add(grp);
 
-    const rings = [];
-
-    RING_CONFIGS.forEach((cfg, idx) => {
-      const ringGroup = new THREE.Group();
-      ringGroup.rotation.set(cfg.tiltX, idx * 0.9, cfg.tiltZ);
-      astrolabeGroup.add(ringGroup);
-
-      // 1. Gossamer Aurora Ribbon Band
-      const bandGeo = new THREE.CylinderGeometry(cfg.radius, cfg.radius, cfg.bandHeight, 128, 1, true);
       const bandMat = new THREE.ShaderMaterial({
-        uniforms: {
-          uTime: { value: 0 },
-          uColorA: { value: state.curRingA.clone() },
-          uColorB: { value: state.curRingB.clone() },
-          uPearl: { value: 0 },
-          uRingRadius: { value: cfg.radius },
-          uPulseRadius: { value: 0 },
-          uPulseIntensity: { value: 0 },
-          uSeed: { value: idx * 1.73 + 0.5 }
-        },
-        vertexShader: `
-          varying vec2 vUv;
-          void main() {
-            vUv = uv;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
-        fragmentShader: `
-          uniform float uTime;
-          uniform vec3 uColorA;
-          uniform vec3 uColorB;
-          uniform float uPearl;
-          uniform float uRingRadius;
-          uniform float uPulseRadius;
-          uniform float uPulseIntensity;
-          uniform float uSeed;
-          varying vec2 vUv;
-
-          void main() {
-            float angle = vUv.x * 6.2831853;
-            float edgeFade = sin(vUv.y * 3.14159265);
-            edgeFade = pow(max(0.0, edgeFade), 1.8);
-
-            float wave1 = sin(angle * 6.0 + uTime * 0.9 + uSeed) * 0.5 + 0.5;
-            float wave2 = sin(angle * 13.0 - uTime * 1.4 + vUv.y * 3.5 + uSeed * 2.0) * 0.5 + 0.5;
-            float shimmer = 0.4 + 0.6 * (wave1 * 0.65 + wave2 * 0.35);
-
-            float distToPulse = abs(uRingRadius - uPulseRadius);
-            float pulseHit = exp(-distToPulse * distToPulse * 2.8) * uPulseIntensity;
-
-            vec3 col = mix(uColorA, uColorB, wave1);
-            col = mix(col, vec3(0.95, 0.98, 1.0), uPearl * 0.65);
-            col += vec3(0.6, 0.8, 1.0) * pulseHit * 0.9;
-
-            float alpha = edgeFade * shimmer * (0.18 + pulseHit * 0.45);
-            gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.7));
-          }
-        `,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide
+        uniforms: { uTime: { value: 0 }, uA: { value: S.rA.clone() }, uB: { value: S.rB.clone() }, uPearl: { value: 0 }, uRR: { value: cfg.r }, uPR: { value: 0 }, uPI: { value: 0 }, uSeed: { value: idx * 1.73 + 0.5 } },
+        vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+        fragmentShader: `uniform float uTime,uPearl,uRR,uPR,uPI,uSeed; uniform vec3 uA,uB; varying vec2 vUv;
+          void main(){ float a=vUv.x*6.2831853, ef=pow(max(0.,sin(vUv.y*3.14159265)),1.8);
+          float w1=sin(a*6.+uTime*.9+uSeed)*.5+.5, w2=sin(a*13.-uTime*1.4+vUv.y*3.5+uSeed*2.)*.5+.5;
+          float dp=abs(uRR-uPR), ph=exp(-dp*dp*2.8)*uPI;
+          vec3 col=mix(mix(uA,uB,w1),vec3(.95,.98,1.),uPearl*.65)+vec3(.6,.8,1.)*ph*.9;
+          gl_FragColor=vec4(col,clamp(ef*(.4+.6*(w1*.65+w2*.35))*(.2+ph*.45),0.,.72)); }`,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
       });
-      const bandMesh = new THREE.Mesh(bandGeo, bandMat);
-      ringGroup.add(bandMesh);
+      grp.add(new THREE.Mesh(new THREE.CylinderGeometry(cfg.r, cfg.r, cfg.h, 128, 1, true), bandMat));
 
-      // 2. Delicate Celestial Arc Ticks
-      const tickCount = 72;
-      const tickVerts = [];
-      for (let i = 0; i < tickCount; i++) {
-        const a = (i / tickCount) * Math.PI * 2;
-        const isMajor = i % 6 === 0;
-        const len = isMajor ? cfg.bandHeight * 0.55 : cfg.bandHeight * 0.22;
-        const x = Math.cos(a) * cfg.radius;
-        const z = Math.sin(a) * cfg.radius;
-        tickVerts.push(x, -len * 0.5, z, x, len * 0.5, z);
+      const tv = [];
+      for (let i = 0; i < 72; i++) {
+        const a = (i/72)*Math.PI*2, l = (i%6===0 ? 0.55 : 0.22)*cfg.h, x = Math.cos(a)*cfg.r, z = Math.sin(a)*cfg.r;
+        tv.push(x, -l/2, z, x, l/2, z);
       }
-      const tickGeo = new THREE.BufferGeometry();
-      tickGeo.setAttribute('position', new THREE.Float32BufferAttribute(tickVerts, 3));
-      const tickMat = new THREE.LineBasicMaterial({
-        color: state.curRingA.clone(),
-        transparent: true,
-        opacity: 0.22,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false
-      });
-      const tickLines = new THREE.LineSegments(tickGeo, tickMat);
-      ringGroup.add(tickLines);
+      const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(tv, 3));
+      const tickMat = new THREE.LineBasicMaterial({ color: S.rA.clone(), transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false });
+      grp.add(new THREE.LineSegments(tg, tickMat));
 
-      // 3. Orbiting Soft-Glow Light Orbs
-      const orbAngles = new Float32Array(cfg.orbCount);
-      const orbOffsets = new Float32Array(cfg.orbCount * 3);
-      const orbSizes = new Float32Array(cfg.orbCount);
-      const orbPositions = new Float32Array(cfg.orbCount * 3);
-
-      for (let i = 0; i < cfg.orbCount; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const rJit = (Math.random() - 0.5) * 0.16;
-        const yJit = (Math.random() - 0.5) * cfg.bandHeight * 1.15;
-        orbAngles[i] = a;
-        orbOffsets[i * 3]     = rJit;
-        orbOffsets[i * 3 + 1] = yJit;
-        orbOffsets[i * 3 + 2] = Math.random() * Math.PI * 2;
-        orbSizes[i] = 1.0 + Math.random() * 2.0;
-
-        const r = cfg.radius + rJit;
-        orbPositions[i * 3]     = Math.cos(a) * r;
-        orbPositions[i * 3 + 1] = yJit;
-        orbPositions[i * 3 + 2] = Math.sin(a) * r;
+      const oa = new Float32Array(cfg.n), oo = new Float32Array(cfg.n*3), os = new Float32Array(cfg.n), op = new Float32Array(cfg.n*3);
+      for (let i = 0; i < cfg.n; i++) {
+        const a = Math.random()*Math.PI*2, rj = (Math.random()-0.5)*0.16, yj = (Math.random()-0.5)*cfg.h*1.15;
+        oa[i]=a; oo[i*3]=rj; oo[i*3+1]=yj; oo[i*3+2]=Math.random()*Math.PI*2; os[i]=1.0+Math.random()*2.0;
+        op[i*3]=Math.cos(a)*(cfg.r+rj); op[i*3+1]=yj; op[i*3+2]=Math.sin(a)*(cfg.r+rj);
       }
-
-      const orbGeo = new THREE.BufferGeometry();
-      orbGeo.setAttribute('position', new THREE.BufferAttribute(orbPositions, 3));
-      orbGeo.setAttribute('aAngle', new THREE.BufferAttribute(orbAngles, 1));
-      orbGeo.setAttribute('aOffset', new THREE.BufferAttribute(orbOffsets, 3));
-      orbGeo.setAttribute('aSize', new THREE.BufferAttribute(orbSizes, 1));
-
+      const og = new THREE.BufferGeometry();
+      og.setAttribute('position', new THREE.BufferAttribute(op, 3));
+      og.setAttribute('aAngle', new THREE.BufferAttribute(oa, 1));
+      og.setAttribute('aOffset', new THREE.BufferAttribute(oo, 3));
+      og.setAttribute('aSize', new THREE.BufferAttribute(os, 1));
       const orbMat = new THREE.ShaderMaterial({
-        uniforms: {
-          uTime: { value: 0 },
-          uRadius: { value: cfg.radius },
-          uOrbitDir: { value: idx % 2 === 0 ? 1.0 : -1.0 },
-          uColor: { value: state.curOrb.clone() },
-          uPulseRadius: { value: 0 },
-          uPulseIntensity: { value: 0 },
-          uScaleFactor: { value: 1.0 },
-          uMaxPointSize: { value: 18.0 }
-        },
-        vertexShader: `
-          attribute float aAngle;
-          attribute vec3 aOffset;
-          attribute float aSize;
-          uniform float uTime;
-          uniform float uRadius;
-          uniform float uOrbitDir;
-          uniform float uPulseRadius;
-          uniform float uPulseIntensity;
-          uniform float uScaleFactor;
-          uniform float uMaxPointSize;
-          varying float vAlpha;
-          varying float vPulseHit;
-
-          void main() {
-            float angle = aAngle + uTime * 0.28 * uOrbitDir;
-            float r = uRadius + aOffset.x + sin(uTime * 1.3 + aOffset.z) * 0.04;
-            float y = aOffset.y + sin(uTime * 1.8 + aOffset.z * 2.0) * 0.06;
-            vec3 pos = vec3(cos(angle) * r, y, sin(angle) * r);
-
-            float distToPulse = abs(uRadius - uPulseRadius);
-            vPulseHit = exp(-distToPulse * distToPulse * 2.5) * uPulseIntensity;
-
-            vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
-            gl_Position = projectionMatrix * mvPos;
-            vAlpha = 0.45 + 0.45 * sin(uTime * 2.2 + aOffset.z);
-            float rawSize = aSize * (1.0 + vPulseHit * 0.55) * uScaleFactor * (85.0 / max(0.5, -mvPos.z));
-            gl_PointSize = clamp(rawSize, 1.5, uMaxPointSize);
-          }
-        `,
-        fragmentShader: `
-          uniform vec3 uColor;
-          varying float vAlpha;
-          varying float vPulseHit;
-          void main() {
-            float d = length(gl_PointCoord - 0.5);
-            if (d > 0.5) discard;
-            float glow = pow(1.0 - d * 2.0, 3.2);
-            vec3 col = mix(uColor, vec3(1.0), glow * 0.45 + vPulseHit * 0.45);
-            gl_FragColor = vec4(col, glow * clamp(vAlpha * 0.72 + vPulseHit * 0.4, 0.0, 0.85));
-          }
-        `,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending
+        uniforms: { uTime: { value: 0 }, uR: { value: cfg.r }, uDir: { value: idx%2===0?1:-1 }, uC: { value: S.orb.clone() }, uPR: { value: 0 }, uPI: { value: 0 }, uSF: { value: 1 }, uMax: { value: 18 } },
+        vertexShader: `attribute float aAngle,aSize; attribute vec3 aOffset; uniform float uTime,uR,uDir,uPR,uPI,uSF,uMax; varying float vA,vPH;
+          void main(){ float a=aAngle+uTime*.28*uDir, r=uR+aOffset.x+sin(uTime*1.3+aOffset.z)*.04, y=aOffset.y+sin(uTime*1.8+aOffset.z*2.)*.06;
+          float dp=abs(uR-uPR); vPH=exp(-dp*dp*2.5)*uPI;
+          vec4 mv=modelViewMatrix*vec4(cos(a)*r,y,sin(a)*r,1.); gl_Position=projectionMatrix*mv;
+          vA=.45+.45*sin(uTime*2.2+aOffset.z); gl_PointSize=clamp(aSize*(1.+vPH*.55)*uSF*(85./max(.5,-mv.z)),1.5,uMax); }`,
+        fragmentShader: `uniform vec3 uC; varying float vA,vPH; void main(){ float d=length(gl_PointCoord-.5); if(d>.5)discard;
+          float g=pow(1.-d*2.,3.2); gl_FragColor=vec4(mix(uC,vec3(1.),g*.45+vPH*.45),g*clamp(vA*.72+vPH*.4,0.,.85)); }`,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
       });
-
-      const orbPoints = new THREE.Points(orbGeo, orbMat);
-      ringGroup.add(orbPoints);
-
-      rings.push({
-        group: ringGroup,
-        cfg,
-        bandMat,
-        tickMat,
-        orbMat,
-        orbTime: 0
-      });
+      grp.add(new THREE.Points(og, orbMat));
+      return { grp, cfg, bandMat, tickMat, orbMat, t: 0 };
     });
 
-    // --- 4C. Expanding Resonance Pulse Shell ---
-    const pulseShellGeo = new THREE.SphereGeometry(1, 48, 32);
-    const pulseShellMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uColor: { value: state.curCoreA.clone() },
-        uOpacity: { value: 0.0 }
-      },
-      vertexShader: `
-        varying vec3 vNormal;
-        varying vec3 vViewDir;
-        void main() {
-          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-          vNormal = normalize(normalMatrix * normal);
-          vViewDir = normalize(-mvPos.xyz);
-          gl_Position = projectionMatrix * mvPos;
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uColor;
-        uniform float uOpacity;
-        varying vec3 vNormal;
-        varying vec3 vViewDir;
-        void main() {
-          float rim = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewDir)), 0.0, 1.0), 3.0);
-          gl_FragColor = vec4(mix(uColor, vec3(1.0), 0.35), rim * uOpacity);
-        }
-      `,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide
+    const pulseMat = new THREE.ShaderMaterial({
+      uniforms: { uC: { value: S.cA.clone() }, uO: { value: 0 } },
+      vertexShader: `varying vec3 vN,vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+      fragmentShader: `uniform vec3 uC; uniform float uO; varying vec3 vN,vV; void main(){
+        float rim=pow(1.-clamp(dot(normalize(vN),normalize(vV)),0.,1.),3.); gl_FragColor=vec4(mix(uC,vec3(1.),.35),rim*uO); }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
     });
-    const pulseShell = new THREE.Mesh(pulseShellGeo, pulseShellMat);
+    const pulseShell = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), pulseMat);
     pulseShell.visible = false;
-    astrolabeGroup.add(pulseShell);
+    astro.add(pulseShell);
 
-    // =========================================================
-    // 5. In-XR 3D Floating Status Toast
-    // =========================================================
-    const toastCanvas = document.createElement('canvas');
-    toastCanvas.width = 512;
-    toastCanvas.height = 96;
-    const toastCtx = toastCanvas.getContext('2d');
-    const toastTexture = new THREE.CanvasTexture(toastCanvas);
-    toastTexture.colorSpace = THREE.SRGBColorSpace;
+    // === 6. In-XR 3D Floating Toast ===
+    const tc = document.createElement('canvas'); tc.width = 512; tc.height = 96;
+    const tctx = tc.getContext('2d'), ttex = new THREE.CanvasTexture(tc); ttex.colorSpace = THREE.SRGBColorSpace;
+    const tmat = new THREE.MeshBasicMaterial({ map: ttex, transparent: true, opacity: 0, depthWrite: false });
+    const toast = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.6), tmat);
+    toast.position.set(0, -5.6, 0); toast.visible = false; astro.add(toast);
+    let toastT = 0;
+    function showToast(msg) {
+      if (!S.inXR) return;
+      tctx.clearRect(0, 0, 512, 96);
+      tctx.fillStyle = 'rgba(10,16,32,0.8)'; tctx.strokeStyle = 'rgba(150,225,255,0.55)'; tctx.lineWidth = 3;
+      tctx.beginPath(); tctx.roundRect(8, 12, 496, 72, 34); tctx.fill(); tctx.stroke();
+      tctx.fillStyle = '#eef8ff'; tctx.font = '600 28px sans-serif'; tctx.textAlign = 'center'; tctx.textBaseline = 'middle';
+      tctx.fillText(msg, 256, 49);
+      ttex.needsUpdate = true; toast.visible = true; toastT = 2.5;
+    }
 
-    const toastMat = new THREE.MeshBasicMaterial({
-      map: toastTexture,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false
+    // === 7. UI & Actions ===
+    const $ = id => document.getElementById(id);
+    const themeBtns = document.querySelectorAll('.pill[data-theme]');
+    const camBtns = document.querySelectorAll('.cbtn[data-cam]');
+
+    function setAudio(on) { on ? audio.start() : audio.stop(); $('toggle-audio').classList.toggle('on', on); }
+    function setTheme(i) { S.theme = (i + THEMES.length) % THEMES.length; themeBtns.forEach(b => b.classList.toggle('active', +b.dataset.theme === S.theme)); showToast(`Theme: ${THEMES[S.theme].name}`); }
+    function togglePearl() { S.pearl = !S.pearl; $('toggle-pearl').classList.toggle('on', S.pearl); showToast(`Pearl-White: ${S.pearl ? 'ON' : 'OFF'}`); }
+    function toggleSyzygy() { S.syzygy = !S.syzygy; $('toggle-syzygy').classList.toggle('on', S.syzygy); showToast(S.syzygy ? 'Alignment: Syzygy' : 'Alignment: Free Orbit'); }
+    function triggerPulse() { S.pulse = true; S.pulseR = 0.25; S.pulseI = 1.0; pulseShell.visible = true; audio.playChime(S.theme); showToast('✦ Resonance Pulse'); }
+    function setSpeed(v) { S.speed = THREE.MathUtils.clamp(v, 0, 2.5); $('speed-slider').value = S.speed.toFixed(2); $('speed-val').textContent = `${S.speed.toFixed(2)}x`; }
+
+    $('collapse-btn').onclick = e => { const c = $('ui').classList.toggle('collapsed'); e.target.textContent = c ? '+' : '−'; };
+    $('toggle-audio').onclick = () => setAudio(!audio.playing);
+    $('vol-slider').oninput = e => { const v = +e.target.value; audio.setVolume(v); $('vol-val').textContent = `${Math.round(v*100)}%`; };
+    themeBtns.forEach(b => b.onclick = () => setTheme(+b.dataset.theme));
+    $('btn-pulse').onclick = triggerPulse;
+    $('toggle-pearl').onclick = togglePearl;
+    $('toggle-syzygy').onclick = toggleSyzygy;
+    $('speed-slider').oninput = e => setSpeed(+e.target.value);
+    camBtns.forEach(b => b.onclick = () => {
+      S.cam = b.dataset.cam; camBtns.forEach(x => x.classList.toggle('active', x === b));
+      if (S.cam === 'core') { camera.position.set(0, 1, 4.1); controls.target.set(0, 0, 0); }
+      else if (S.cam === 'free') { camera.position.set(0, 3.4, 11.2); controls.target.set(0, 0, 0); }
     });
-    const toastMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.6), toastMat);
-    toastMesh.position.set(0, -5.6, 0);
-    toastMesh.visible = false;
-    astrolabeGroup.add(toastMesh);
+    window.addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); triggerPulse(); } });
 
-    let toastTimer = 0;
-
-    function showXRToast(message) {
-      if (!state.inXR) return;
-      toastCtx.clearRect(0, 0, 512, 96);
-      toastCtx.fillStyle = 'rgba(10, 16, 32, 0.78)';
-      toastCtx.strokeStyle = 'rgba(150, 225, 255, 0.55)';
-      toastCtx.lineWidth = 3;
-      const r = 34;
-      toastCtx.beginPath();
-      toastCtx.moveTo(r + 8, 12);
-      toastCtx.lineTo(504 - r, 12);
-      toastCtx.quadraticCurveTo(504, 12, 504, 12 + r);
-      toastCtx.lineTo(504, 84 - r);
-      toastCtx.quadraticCurveTo(504, 84, 504 - r, 84);
-      toastCtx.lineTo(r + 8, 84);
-      toastCtx.quadraticCurveTo(8, 84, 8, 84 - r);
-      toastCtx.lineTo(8, 12 + r);
-      toastCtx.quadraticCurveTo(8, 12, r + 8, 12);
-      toastCtx.closePath();
-      toastCtx.fill();
-      toastCtx.stroke();
-
-      toastCtx.fillStyle = '#eef8ff';
-      toastCtx.font = '600 28px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
-      toastCtx.textAlign = 'center';
-      toastCtx.textBaseline = 'middle';
-      toastCtx.fillText(message, 256, 49);
-
-      toastTexture.needsUpdate = true;
-      toastMesh.visible = true;
-      toastTimer = 2.6;
-    }
-
-    // =========================================================
-    // 6. Actions & UI Synchronization
-    // =========================================================
-    const themeBtns = document.querySelectorAll('.pill-btn[data-theme]');
-    const camBtns = document.querySelectorAll('.cam-btn[data-cam]');
-    const togglePearlEl = document.getElementById('toggle-pearl');
-    const toggleSyzygyEl = document.getElementById('toggle-syzygy');
-    const speedSlider = document.getElementById('speed-slider');
-    const speedValEl = document.getElementById('speed-val');
-
-    function setTheme(index) {
-      state.themeIndex = (index + THEMES.length) % THEMES.length;
-      themeBtns.forEach(b => b.classList.toggle('active', Number(b.dataset.theme) === state.themeIndex));
-      showXRToast(`Theme: ${THEMES[state.themeIndex].name}`);
-    }
-
-    function togglePearl() {
-      state.pearlMode = !state.pearlMode;
-      togglePearlEl.classList.toggle('on', state.pearlMode);
-      showXRToast(state.pearlMode ? 'Pearl-White Luminescence: ON' : 'Pearl-White Luminescence: OFF');
-    }
-
-    function toggleSyzygy() {
-      state.syzygy = !state.syzygy;
-      toggleSyzygyEl.classList.toggle('on', state.syzygy);
-      showXRToast(state.syzygy ? 'Harmonic Alignment: Syzygy' : 'Harmonic Alignment: Free Orbit');
-    }
-
-    function triggerPulse() {
-      state.pulseActive = true;
-      state.pulseRadius = 0.25;
-      state.pulseIntensity = 1.0;
-      pulseShell.visible = true;
-      showXRToast('✦ Resonance Pulse');
-    }
-
-    function setSpeed(val) {
-      state.speed = THREE.MathUtils.clamp(val, 0, 2.5);
-      speedSlider.value = state.speed.toFixed(2);
-      speedValEl.textContent = `${state.speed.toFixed(2)}x`;
-    }
-
-    function setCameraMode(mode) {
-      state.cameraMode = mode;
-      camBtns.forEach(b => b.classList.toggle('active', b.dataset.cam === mode));
-      if (mode === 'core') {
-        camera.position.set(0, 1.0, 4.1);
-        controls.target.set(0, 0, 0);
-      } else if (mode === 'free') {
-        camera.position.set(0, 3.4, 11.2);
-        controls.target.set(0, 0, 0);
-      }
-    }
-
-    document.getElementById('collapse-btn').addEventListener('click', (e) => {
-      const panel = document.getElementById('ui-panel');
-      const collapsed = panel.classList.toggle('collapsed');
-      e.currentTarget.textContent = collapsed ? '+' : '−';
-    });
-
-    themeBtns.forEach(btn => {
-      btn.addEventListener('click', () => setTheme(Number(btn.dataset.theme)));
-    });
-    document.getElementById('btn-pulse').addEventListener('click', triggerPulse);
-    togglePearlEl.addEventListener('click', togglePearl);
-    toggleSyzygyEl.addEventListener('click', toggleSyzygy);
-    speedSlider.addEventListener('input', (e) => setSpeed(parseFloat(e.target.value)));
-    camBtns.forEach(btn => {
-      btn.addEventListener('click', () => setCameraMode(btn.dataset.cam));
-    });
-
-    window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space' && e.target.tagName !== 'INPUT') {
-        e.preventDefault();
-        triggerPulse();
-      }
-    });
-
-    // =========================================================
-    // 7. WebXR Session Management (VR + Mixed Reality Passthrough)
-    // =========================================================
-    const btnVR = document.getElementById('btn-vr');
-    const btnAR = document.getElementById('btn-ar');
-    const xrStatusEl = document.getElementById('xr-status');
-
-    async function checkXRSupport() {
-      if (!('xr' in navigator)) {
-        xrStatusEl.textContent = 'WebXR not available in this browser. Open this HTTPS URL in Meta Quest Browser.';
-        return;
-      }
-      try {
-        const [vrOk, arOk] = await Promise.all([
-          navigator.xr.isSessionSupported('immersive-vr').catch(() => false),
-          navigator.xr.isSessionSupported('immersive-ar').catch(() => false)
-        ]);
-        btnVR.disabled = !vrOk;
-        btnAR.disabled = !arOk;
-
-        if (vrOk && arOk) {
-          xrStatusEl.textContent = 'Quest VR & Mixed Reality Passthrough ready.';
-        } else if (vrOk) {
-          xrStatusEl.textContent = 'Immersive VR ready. (Passthrough AR not reported by this device.)';
-        } else if (arOk) {
-          xrStatusEl.textContent = 'Mixed Reality AR ready.';
-        } else {
-          xrStatusEl.textContent = 'Open this HTTPS page in Meta Quest Browser to launch VR or Mixed Reality.';
-        }
-      } catch (err) {
-        xrStatusEl.textContent = 'WebXR requires HTTPS. Open on Meta Quest Browser over HTTPS.';
-      }
-    }
+    // === 8. WebXR VR + Mixed Reality Passthrough ===
+    const btnVR = $('btn-vr'), btnAR = $('btn-ar'), xrStat = $('xr-status');
+    (async () => {
+      if (!('xr' in navigator)) { xrStat.textContent = 'Open this HTTPS URL in Meta Quest Browser.'; return; }
+      const [vr, ar] = await Promise.all([
+        navigator.xr.isSessionSupported('immersive-vr').catch(() => false),
+        navigator.xr.isSessionSupported('immersive-ar').catch(() => false)
+      ]);
+      btnVR.disabled = !vr; btnAR.disabled = !ar;
+      xrStat.textContent = vr && ar ? 'Quest VR & Mixed Reality ready.' : vr ? 'Immersive VR ready.' : ar ? 'Mixed Reality AR ready.' : 'Open in Meta Quest Browser to launch VR/AR.';
+    })();
 
     async function startXR(mode) {
-      if (state.xrSession) {
-        await state.xrSession.end();
-        return;
-      }
+      if (S.xrSession) { await S.xrSession.end(); return; }
+      setAudio(true);
       try {
-        const sessionInit = {
-          optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
-        };
-        const session = await navigator.xr.requestSession(mode, sessionInit);
-        state.xrSession = session;
-        state.xrMode = mode;
-        state.inXR = true;
-
-        session.addEventListener('end', () => {
-          state.xrSession = null;
-          state.xrMode = null;
-          state.inXR = false;
-          renderer.setClearColor(0x03050c, 1);
-          spaceBackdrop.visible = true;
-          astrolabeGroup.position.set(0, 0, 0);
-          astrolabeGroup.scale.setScalar(1.0);
-          toastMesh.visible = false;
-          controls.enabled = true;
-          btnVR.textContent = 'Enter VR';
-          btnAR.textContent = 'Enter AR';
+        const sess = await navigator.xr.requestSession(mode, { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
+        S.xrSession = sess; S.inXR = true;
+        sess.addEventListener('end', () => {
+          S.xrSession = null; S.inXR = false;
+          renderer.setClearColor(0x03050c, 1); space.visible = true;
+          astro.position.set(0, 0, 0); astro.scale.setScalar(1); toast.visible = false; controls.enabled = true;
         });
-
-        await renderer.xr.setSession(session);
+        await renderer.xr.setSession(sess);
         controls.enabled = false;
-
-        if (mode === 'immersive-ar') {
-          renderer.setClearColor(0x000000, 0);
-          spaceBackdrop.visible = false;
-        } else {
-          renderer.setClearColor(0x03050c, 1);
-          spaceBackdrop.visible = true;
-        }
-
-        state.xrScale = 0.30;
-        state.xrPos.set(0, 1.45, -2.5);
-        astrolabeGroup.position.copy(state.xrPos);
-        astrolabeGroup.scale.setScalar(state.xrScale);
-
-        showXRToast(mode === 'immersive-ar' ? 'Aetherium XR • Mixed Reality' : 'Aetherium XR • Deep Space VR');
-      } catch (err) {
-        xrStatusEl.textContent = `Could not start ${mode}: ${err.message}`;
-      }
+        const isAR = mode === 'immersive-ar';
+        renderer.setClearColor(isAR ? 0x000000 : 0x03050c, isAR ? 0 : 1);
+        space.visible = !isAR;
+        S.xrScale = 0.30; S.xrPos.set(0, 1.45, -2.5);
+        astro.position.copy(S.xrPos); astro.scale.setScalar(S.xrScale);
+        showToast(isAR ? 'Aetherium XR • Mixed Reality' : 'Aetherium XR • Deep Space VR');
+      } catch (err) { xrStat.textContent = `XR Error: ${err.message}`; }
     }
+    btnVR.onclick = () => startXR('immersive-vr');
+    btnAR.onclick = () => startXR('immersive-ar');
 
-    btnVR.addEventListener('click', () => startXR('immersive-vr'));
-    btnAR.addEventListener('click', () => startXR('immersive-ar'));
-    checkXRSupport();
-
-    // =========================================================
-    // 8. Quest Touch Controllers & Hand Tracking
-    // =========================================================
-    function buildControllerTip() {
-      const group = new THREE.Group();
-      const tipGeo = new THREE.SphereGeometry(0.016, 16, 16);
-      const tipMat = new THREE.MeshBasicMaterial({
-        color: 0xa8e8ff,
-        transparent: true,
-        opacity: 0.9,
-        blending: THREE.AdditiveBlending
-      });
-      group.add(new THREE.Mesh(tipGeo, tipMat));
-
-      const rayGeo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(0, 0, -0.35)
-      ]);
-      const rayMat = new THREE.LineBasicMaterial({
-        color: 0x80d4ff,
-        transparent: true,
-        opacity: 0.42,
-        blending: THREE.AdditiveBlending
-      });
-      group.add(new THREE.Line(rayGeo, rayMat));
-      return group;
+    // === 9. Quest Controllers & Haptics ===
+    function haptic(ctrl, str = 0.65, ms = 85) {
+      const h = ctrl.userData.src?.gamepad?.hapticActuators?.[0];
+      if (h) try { h.pulse(str, ms); } catch (_) {}
     }
-
-    function pulseHaptics(controller, intensity = 0.65, duration = 85) {
-      const src = controller.userData.inputSource;
-      if (src && src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators.length > 0) {
-        try {
-          src.gamepad.hapticActuators[0].pulse(intensity, duration);
-        } catch (_) {}
-      }
-    }
-
     for (let i = 0; i < 2; i++) {
-      const controller = renderer.xr.getController(i);
-      controller.add(buildControllerTip());
-      controller.addEventListener('connected', (event) => {
-        controller.userData.inputSource = event.data;
-        controller.visible = true;
-      });
-      controller.addEventListener('disconnected', () => {
-        controller.userData.inputSource = null;
-        controller.visible = false;
-      });
-      controller.addEventListener('selectstart', () => {
-        triggerPulse();
-        pulseHaptics(controller, 0.72, 95);
-      });
-      controller.addEventListener('squeezestart', () => {
-        togglePearl();
-        pulseHaptics(controller, 0.35, 55);
-      });
-      controller.visible = false;
-      scene.add(controller);
+      const c = renderer.xr.getController(i);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.015, 12, 12), new THREE.MeshBasicMaterial({ color: 0xa8e8ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+      const ray = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -0.35)]), new THREE.LineBasicMaterial({ color: 0x80d4ff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending }));
+      c.add(tip, ray); c.visible = false; scene.add(c);
+      c.addEventListener('connected', e => { c.userData.src = e.data; c.visible = true; });
+      c.addEventListener('disconnected', () => { c.userData.src = null; c.visible = false; });
+      c.addEventListener('selectstart', () => { triggerPulse(); haptic(c, 0.72, 95); });
+      c.addEventListener('squeezestart', () => { togglePearl(); haptic(c, 0.35, 55); });
     }
 
-    function pollXRGamepads(dt) {
-      const session = renderer.xr.getSession();
-      if (!session) return;
-
-      for (const source of session.inputSources) {
-        const gp = source.gamepad;
-        if (!gp) continue;
-
-        const key = source.handedness || 'unknown';
-        const prev = state.prevButtons.get(key) || { b4: false, b5: false };
-
-        const b4 = Boolean(gp.buttons[4] && gp.buttons[4].pressed);
-        if (b4 && !prev.b4) setTheme(state.themeIndex + 1);
-
-        const b5 = Boolean(gp.buttons[5] && gp.buttons[5].pressed);
+    function pollXR(dt) {
+      const sess = renderer.xr.getSession(); if (!sess) return;
+      for (const src of sess.inputSources) {
+        const gp = src.gamepad; if (!gp) continue;
+        const k = src.handedness || 'u', prev = S.prevBtns.get(k) || { b4: false, b5: false };
+        const b4 = Boolean(gp.buttons[4]?.pressed), b5 = Boolean(gp.buttons[5]?.pressed);
+        if (b4 && !prev.b4) setTheme(S.theme + 1);
         if (b5 && !prev.b5) toggleSyzygy();
+        S.prevBtns.set(k, { b4, b5 });
 
-        state.prevButtons.set(key, { b4, b5 });
-
-        const axX = gp.axes.length >= 4 ? gp.axes[2] : (gp.axes[0] || 0);
-        const axY = gp.axes.length >= 4 ? gp.axes[3] : (gp.axes[1] || 0);
-        const deadzone = 0.16;
-
-        if (source.handedness === 'left') {
-          if (Math.abs(axX) > deadzone) state.xrPos.x += axX * dt * 1.15;
-          if (Math.abs(axY) > deadzone) state.xrPos.z += axY * dt * 1.15;
-          astrolabeGroup.position.lerp(state.xrPos, 0.25);
-        } else if (source.handedness === 'right') {
-          if (Math.abs(axY) > deadzone) {
-            state.xrScale = THREE.MathUtils.clamp(state.xrScale - axY * dt * 0.24, 0.10, 0.65);
-            astrolabeGroup.scale.setScalar(state.xrScale);
-          }
-          if (Math.abs(axX) > deadzone) {
-            setSpeed(state.speed + axX * dt * 1.1);
-          }
+        const x = gp.axes.length >= 4 ? gp.axes[2] : (gp.axes[0] || 0);
+        const y = gp.axes.length >= 4 ? gp.axes[3] : (gp.axes[1] || 0);
+        if (src.handedness === 'left') {
+          if (Math.abs(x) > 0.16) S.xrPos.x += x * dt * 1.15;
+          if (Math.abs(y) > 0.16) S.xrPos.z += y * dt * 1.15;
+          astro.position.lerp(S.xrPos, 0.25);
+        } else if (src.handedness === 'right') {
+          if (Math.abs(y) > 0.16) { S.xrScale = THREE.MathUtils.clamp(S.xrScale - y * dt * 0.24, 0.1, 0.65); astro.scale.setScalar(S.xrScale); }
+          if (Math.abs(x) > 0.16) setSpeed(S.speed + x * dt * 1.1);
         }
       }
     }
 
-    // =========================================================
-    // 9. Animation Loop
-    // =========================================================
+    // === 10. Animation Loop ===
     const clock = new THREE.Clock();
-    let simTime = 0;
-
+    let simT = 0;
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
@@ -1395,114 +596,70 @@
 
     renderer.setAnimationLoop(() => {
       const dt = Math.min(clock.getDelta(), 0.05);
-      simTime += dt * Math.max(0.05, state.speed);
-      const elapsed = clock.elapsedTime;
+      simT += dt * Math.max(0.05, S.speed);
+      const el = clock.elapsedTime;
 
-      const targetTheme = THEMES[state.themeIndex];
-      const lerpAmt = Math.min(1, dt * 3.2);
-      state.curCoreA.lerp(targetTheme.coreA, lerpAmt);
-      state.curCoreB.lerp(targetTheme.coreB, lerpAmt);
-      state.curRingA.lerp(targetTheme.ringA, lerpAmt);
-      state.curRingB.lerp(targetTheme.ringB, lerpAmt);
-      state.curOrb.lerp(state.pearlMode ? PEARL_COLOR : targetTheme.orb, lerpAmt);
-      state.curPearl = THREE.MathUtils.lerp(state.curPearl, state.pearlMode ? 1.0 : 0.0, lerpAmt);
+      const th = THEMES[S.theme], la = Math.min(1, dt * 3.2);
+      S.cA.lerp(th.cA, la); S.cB.lerp(th.cB, la); S.rA.lerp(th.rA, la); S.rB.lerp(th.rB, la);
+      S.orb.lerp(S.pearl ? PEARL : th.orb, la);
+      S.curPearl = THREE.MathUtils.lerp(S.curPearl, S.pearl ? 1 : 0, la);
 
-      if (state.pulseActive) {
-        state.pulseRadius += dt * 4.4;
-        state.pulseIntensity = Math.max(0, 1.0 - state.pulseRadius / 6.2);
-        pulseShell.scale.setScalar(state.pulseRadius);
-        pulseShellMat.uniforms.uColor.value.copy(state.curCoreA);
-        pulseShellMat.uniforms.uOpacity.value = state.pulseIntensity * 0.35;
-
-        if (state.pulseRadius > 6.4) {
-          state.pulseActive = false;
-          state.pulseIntensity = 0;
-          pulseShell.visible = false;
-        }
+      if (S.pulse) {
+        S.pulseR += dt * 4.4; S.pulseI = Math.max(0, 1 - S.pulseR / 6.2);
+        pulseShell.scale.setScalar(S.pulseR);
+        pulseMat.uniforms.uC.value.copy(S.cA); pulseMat.uniforms.uO.value = S.pulseI * 0.35;
+        if (S.pulseR > 6.4) { S.pulse = false; S.pulseI = 0; pulseShell.visible = false; }
       }
 
-      const corePulse = state.pulseActive ? Math.max(0, 1.0 - state.pulseRadius / 1.8) : 0;
-      heartMat.uniforms.uTime.value = elapsed;
-      heartMat.uniforms.uColorA.value.copy(state.curCoreA);
-      heartMat.uniforms.uColorB.value.copy(state.curCoreB);
-      heartMat.uniforms.uPulse.value = corePulse;
+      const cp = S.pulse ? Math.max(0, 1 - S.pulseR / 1.8) : 0;
+      heartMat.uniforms.uA.value.copy(S.cA); heartMat.uniforms.uB.value.copy(S.cB); heartMat.uniforms.uP.value = cp;
+      plasmaMat.uniforms.uTime.value = simT; plasmaMat.uniforms.uA.value.copy(S.cA); plasmaMat.uniforms.uB.value.copy(S.cB); plasmaMat.uniforms.uP.value = cp; plasmaMat.uniforms.uPearl.value = S.curPearl;
 
-      plasmaMat.uniforms.uTime.value = simTime;
-      plasmaMat.uniforms.uColorA.value.copy(state.curCoreA);
-      plasmaMat.uniforms.uColorB.value.copy(state.curCoreB);
-      plasmaMat.uniforms.uPulse.value = corePulse;
-      plasmaMat.uniforms.uPearl.value = state.curPearl;
-
-      // Crisp point sizing: much smaller & capped in WebXR to prevent additive whiteout
-      const pointScale = state.inXR ? state.xrScale * 0.55 : 0.9;
-      const maxPtSize = state.inXR ? 11.0 : 18.0;
-
-      coreHaloMat.uniforms.uTime.value = simTime;
-      coreHaloMat.uniforms.uColor.value.copy(state.curOrb);
-      coreHaloMat.uniforms.uPulse.value = corePulse;
-      coreHaloMat.uniforms.uScaleFactor.value = pointScale;
-      coreHaloMat.uniforms.uMaxPointSize.value = maxPtSize;
-
-      coreGroup.rotation.y += dt * 0.18 * state.speed;
+      const sf = S.inXR ? S.xrScale * 0.55 : 0.9, maxP = S.inXR ? 11.0 : 18.0;
+      coreHaloMat.uniforms.uTime.value = simT; coreHaloMat.uniforms.uC.value.copy(S.orb); coreHaloMat.uniforms.uP.value = cp; coreHaloMat.uniforms.uSF.value = sf; coreHaloMat.uniforms.uMax.value = maxP;
+      coreGrp.rotation.y += dt * 0.18 * S.speed;
 
       for (const r of rings) {
-        r.orbTime += dt * state.speed;
-
-        if (state.syzygy) {
-          r.group.rotation.x = THREE.MathUtils.lerp(r.group.rotation.x, 0.18, dt * 2.4);
-          r.group.rotation.z = THREE.MathUtils.lerp(r.group.rotation.z, 0.0, dt * 2.4);
-          r.group.rotation.y += dt * r.cfg.speedY * state.speed;
+        r.t += dt * S.speed;
+        if (S.syzygy) {
+          r.grp.rotation.x = THREE.MathUtils.lerp(r.grp.rotation.x, 0.18, dt * 2.4);
+          r.grp.rotation.z = THREE.MathUtils.lerp(r.grp.rotation.z, 0, dt * 2.4);
+          r.grp.rotation.y += dt * r.cfg.sy * S.speed;
         } else {
-          r.group.rotation.x += dt * r.cfg.speedX * state.speed;
-          r.group.rotation.y += dt * r.cfg.speedY * state.speed;
-          r.group.rotation.z += dt * r.cfg.speedZ * state.speed;
+          r.grp.rotation.x += dt * r.cfg.sx * S.speed;
+          r.grp.rotation.y += dt * r.cfg.sy * S.speed;
+          r.grp.rotation.z += dt * r.cfg.sz * S.speed;
         }
-
-        r.bandMat.uniforms.uTime.value = r.orbTime;
-        r.bandMat.uniforms.uColorA.value.copy(state.curRingA);
-        r.bandMat.uniforms.uColorB.value.copy(state.curRingB);
-        r.bandMat.uniforms.uPearl.value = state.curPearl;
-        r.bandMat.uniforms.uPulseRadius.value = state.pulseRadius;
-        r.bandMat.uniforms.uPulseIntensity.value = state.pulseIntensity;
-
-        r.tickMat.color.copy(state.pearlMode ? PEARL_COLOR : state.curRingA);
-
-        r.orbMat.uniforms.uTime.value = r.orbTime;
-        r.orbMat.uniforms.uColor.value.copy(state.curOrb);
-        r.orbMat.uniforms.uPulseRadius.value = state.pulseRadius;
-        r.orbMat.uniforms.uPulseIntensity.value = state.pulseIntensity;
-        r.orbMat.uniforms.uScaleFactor.value = pointScale;
-        r.orbMat.uniforms.uMaxPointSize.value = maxPtSize;
+        r.bandMat.uniforms.uTime.value = r.t; r.bandMat.uniforms.uA.value.copy(S.rA); r.bandMat.uniforms.uB.value.copy(S.rB);
+        r.bandMat.uniforms.uPearl.value = S.curPearl; r.bandMat.uniforms.uPR.value = S.pulseR; r.bandMat.uniforms.uPI.value = S.pulseI;
+        r.tickMat.color.copy(S.pearl ? PEARL : S.rA);
+        r.orbMat.uniforms.uTime.value = r.t; r.orbMat.uniforms.uC.value.copy(S.orb); r.orbMat.uniforms.uPR.value = S.pulseR; r.orbMat.uniforms.uPI.value = S.pulseI; r.orbMat.uniforms.uSF.value = sf; r.orbMat.uniforms.uMax.value = maxP;
       }
 
-      if (spaceBackdrop.visible) {
-        starMat.uniforms.uTime.value = elapsed;
-        spaceBackdrop.rotation.y += dt * 0.008;
+      if (space.visible) {
+        starMat.uniforms.uTime.value = el;
+        space.rotation.y += dt * 0.005;
+        for (const g of galaxies) g.mesh.rotation.y += dt * g.spinSpeed;
+        for (const p of planets) {
+          p.ang += dt * p.os;
+          p.grp.position.set(Math.cos(p.ang) * p.or, p.el + Math.sin(p.ang * 2) * 0.6, Math.sin(p.ang) * p.or);
+          p.grp.rotation.y += dt * p.spin;
+          p.mat.uniforms.uTime.value = el;
+        }
       }
 
-      if (state.inXR) {
-        pollXRGamepads(dt);
-        if (toastTimer > 0) {
-          toastTimer -= dt;
-          toastMat.opacity = Math.min(1, toastTimer * 1.4);
-          toastMesh.lookAt(camera.position);
-          if (toastTimer <= 0) {
-            toastMesh.visible = false;
-          }
+      if (S.inXR) {
+        pollXR(dt);
+        if (toastT > 0) {
+          toastT -= dt; tmat.opacity = Math.min(1, toastT * 1.4); toast.lookAt(camera.position);
+          if (toastT <= 0) toast.visible = false;
         }
+      } else if (S.cam === 'cinematic') {
+        const a = el * 0.14;
+        camera.position.lerp(new THREE.Vector3(Math.sin(a)*11.4, 2.6 + Math.sin(el*0.22)*1.4, Math.cos(a)*11.4), dt * 1.2);
+        camera.lookAt(0, 0, 0);
       } else {
-        if (state.cameraMode === 'cinematic') {
-          const angle = elapsed * 0.14;
-          const targetX = Math.sin(angle) * 11.4;
-          const targetZ = Math.cos(angle) * 11.4;
-          const targetY = 2.6 + Math.sin(elapsed * 0.22) * 1.4;
-          camera.position.x = THREE.MathUtils.lerp(camera.position.x, targetX, dt * 1.2);
-          camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetY, dt * 1.2);
-          camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetZ, dt * 1.2);
-          camera.lookAt(0, 0, 0);
-        } else {
-          controls.update();
-        }
+        controls.update();
       }
 
       renderer.render(scene, camera);
