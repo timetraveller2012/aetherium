@@ -276,4 +276,130 @@
       for (let i = 0; i < n; i++) {
         const r = 45 + Math.random() * 85, th = Math.random() * Math.PI * 2, phi = Math.acos(2 * Math.random() - 1);
         pos[i*3] = r*Math.sin(phi)*Math.cos(th); pos[i*3+1] = r*Math.sin(phi)*Math.sin(th); pos[i*3+2] = r*Math.cos(phi);
-        sz[i] = 0.7 + Math.random() * 2.0; ph[i] = Math.random
+        sz[i] = 0.7 + Math.random() * 2.0; ph[i] = Math.random() * Math.PI * 2;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
+      g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
+      const m = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 } },
+        vertexShader: `attribute float aSize,aPhase; uniform float uTime; varying float vA;
+          void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv;
+          vA=.55+.45*sin(uTime*1.4+aPhase); gl_PointSize=clamp(aSize*(120./max(1.,-mv.z)),1.,4.5); }`,
+        fragmentShader: `varying float vA; void main(){ float d=length(gl_PointCoord-.5); if(d>.5)discard;
+          gl_FragColor=vec4(.8,.91,1.,pow(1.-d*2.,2.4)*vA*.8); }`,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      space.add(new THREE.Points(g, m));
+      return m;
+    })();
+
+    const galaxies = [];
+    function addGalaxy(pos, rot, radius, branches, spin, cIn, cOut, spinSpeed) {
+      const n = 1100, p = new Float32Array(n*3), c = new Float32Array(n*3), sz = new Float32Array(n);
+      const a = new THREE.Color(cIn), b = new THREE.Color(cOut), t = new THREE.Color();
+      for (let i = 0; i < n; i++) {
+        const r = Math.pow(Math.random(), 1.65) * radius;
+        const ang = ((i % branches) / branches) * Math.PI * 2 + r * spin;
+        const sp = (Math.random() - 0.5) * (0.4 + r * 0.14);
+        p[i*3] = Math.cos(ang)*r + (Math.random()-0.5)*sp;
+        p[i*3+1] = (Math.random()-0.5)*(0.35 + r*0.06);
+        p[i*3+2] = Math.sin(ang)*r + (Math.random()-0.5)*sp;
+        t.copy(a).lerp(b, r / radius);
+        c[i*3] = t.r; c[i*3+1] = t.g; c[i*3+2] = t.b;
+        sz[i] = 1.2 + Math.random() * 2.4;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
+      const m = new THREE.ShaderMaterial({
+        vertexShader: `attribute float aSize; varying vec3 vC; void main(){ vC=color;
+          vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv;
+          gl_PointSize=clamp(aSize*(150./max(1.,-mv.z)),1.5,9.); }`,
+        fragmentShader: `varying vec3 vC; void main(){ float d=length(gl_PointCoord-.5); if(d>.5)discard;
+          gl_FragColor=vec4(vC,pow(1.-d*2.,2.6)*.62); }`,
+        vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      const mesh = new THREE.Points(g, m);
+      mesh.position.set(...pos); mesh.rotation.set(...rot);
+      space.add(mesh); galaxies.push({ mesh, spinSpeed });
+    }
+    addGalaxy([-26, 14, -34], [0.85, 0.3, -0.4], 13, 3, 0.42, '#ffe7c2', '#6d5cff', 0.035);
+    addGalaxy([30, -10, -28], [-0.65, -0.4, 0.5], 11, 4, 0.38, '#c8f6ff', '#2de0b0', -0.028);
+    addGalaxy([6, 22, 32], [1.1, 0.2, 0.2], 14, 3, 0.35, '#ffd4ec', '#ff66a8', 0.024);
+
+    const planets = [];
+    function addPlanet(o) {
+      const grp = new THREE.Group();
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { uA: { value: new THREE.Color(o.cA) }, uB: { value: new THREE.Color(o.cB) }, uRim: { value: new THREE.Color(o.rim) }, uBands: { value: o.bands }, uTime: { value: 0 } },
+        vertexShader: `varying vec3 vN,vV,vP; void main(){ vP=position; vec4 mv=modelViewMatrix*vec4(position,1.);
+          vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+        fragmentShader: `uniform vec3 uA,uB,uRim; uniform float uBands,uTime; varying vec3 vN,vV,vP;
+          void main(){ vec3 n=normalize(vN),v=normalize(vV),l=normalize(vec3(.7,.5,.6));
+          float diff=clamp(dot(n,l)*.75+.32,.12,1.);
+          float sw=sin(vP.y*uBands+sin(vP.x*2.5+uTime*.25)*1.4)*.5+.5;
+          float fr=pow(1.-clamp(dot(n,v),0.,1.),2.8);
+          gl_FragColor=vec4(mix(uA,uB,sw)*diff+uRim*fr*.95,1.); }`
+      });
+      grp.add(new THREE.Mesh(new THREE.SphereGeometry(o.r, 32, 32), mat));
+      if (o.ring) {
+        const rm = new THREE.ShaderMaterial({
+          uniforms: { uC: { value: new THREE.Color(o.ring) } },
+          vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+          fragmentShader: `uniform vec3 uC; varying vec2 vUv; void main(){ float r=length(vUv-.5)*2.;
+            float b=.55+.45*sin(r*42.); float f=smoothstep(.58,.72,r)*(1.-smoothstep(.9,1.,r));
+            gl_FragColor=vec4(uC,f*b*.55); }`,
+          transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+        });
+        const rMesh = new THREE.Mesh(new THREE.RingGeometry(o.r * 1.45, o.r * 2.35, 64), rm);
+        rMesh.rotation.set(Math.PI * 0.46, 0.28, 0);
+        grp.add(rMesh);
+      }
+      space.add(grp);
+      planets.push({ grp, mat, or: o.or, os: o.os, ang: o.ang, el: o.el, spin: o.spin });
+    }
+    addPlanet({ r: 1.9, or: 21, os: 0.025, ang: 0.65, el: 4.5, spin: 0.12, cA: '#3c6dff', cB: '#18c2e8', rim: '#82ebff', bands: 4.5, ring: '#98d8ff' });
+    addPlanet({ r: 2.6, or: 29, os: -0.018, ang: 2.35, el: -3.2, spin: 0.08, cA: '#d97a42', cB: '#f5be7a', rim: '#ffd99e', bands: 7.0, ring: '#ffcf91' });
+    addPlanet({ r: 1.4, or: 17, os: 0.036, ang: 4.1, el: 2.2, spin: 0.16, cA: '#8b3dff', cB: '#ff5ea8', rim: '#ffb0dc', bands: 3.5 });
+    addPlanet({ r: 1.65, or: 24, os: 0.022, ang: 5.3, el: -5.8, spin: 0.11, cA: '#139c7d', cB: '#4cf2c2', rim: '#a6ffea', bands: 5.5 });
+    addPlanet({ r: 1.15, or: 15, os: -0.042, ang: 1.45, el: -2.0, spin: 0.2, cA: '#6476a8', cB: '#b9c8f0', rim: '#dce8ff', bands: 2.5 });
+
+    // === 5. Astrolabe Root Group ===
+    const astro = new THREE.Group();
+    scene.add(astro);
+    const coreGrp = new THREE.Group();
+    astro.add(coreGrp);
+
+    const heartMat = new THREE.ShaderMaterial({
+      uniforms: { uA: { value: S.cA.clone() }, uB: { value: S.cB.clone() }, uP: { value: 0 } },
+      vertexShader: `varying vec3 vN,vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+      fragmentShader: `uniform vec3 uA,uB; uniform float uP; varying vec3 vN,vV; void main(){
+        float d=clamp(dot(normalize(vN),normalize(vV)),0.,1.);
+        vec3 col=mix(mix(uB,uA,pow(d,1.2)),vec3(1.),pow(d,3.2)*.75)+vec3(.35,.45,.6)*uP;
+        gl_FragColor=vec4(col,.75); }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    coreGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 48, 48), heartMat));
+
+    const plasmaMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uA: { value: S.cA.clone() }, uB: { value: S.cB.clone() }, uP: { value: 0 }, uPearl: { value: 0 } },
+      vertexShader: `uniform float uTime,uP; varying vec3 vN,vV; varying float vW; void main(){
+        float w1=sin(position.x*5.+uTime*2.1)*cos(position.y*5.-uTime*1.7), w2=sin(position.z*6.+uTime*1.5);
+        vW=w1*.5+.5; vec3 p=position+normal*(w1*.045+w2*.025)*(1.+uP*1.4);
+        vec4 mv=modelViewMatrix*vec4(p,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+      fragmentShader: `uniform vec3 uA,uB; uniform float uP,uPearl; varying vec3 vN,vV; varying float vW; void main(){
+        float fr=pow(1.-clamp(dot(normalize(vN),normalize(vV)),0.,1.),2.4);
+        vec3 b=mix(mix(uB,uA,vW),vec3(.95,.98,1.),uPearl*.6);
+        gl_FragColor=vec4(b*(.55+fr*1.1)+vec3(.5,.7,.9)*uP*.6, clamp(.1+fr*.55+uP*.2,0.,.72)); }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+    });
+    coreGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.86, 64, 64), plasmaMat));
+
+    const coreHaloMat = (() => {
+      const n = 220, pos = new Float32Array(n*3), ph = new Float32Array(n), sz = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const r = 1.05 + Math.random()*0.55, th = Math.random()*Math.PI*2, phi = Math.acos(2*Math.random()-1);
+        pos[i*3]=r*Math.sin(phi)*Math.cos(th);
