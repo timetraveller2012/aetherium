@@ -61,7 +61,7 @@
 
       <div>
         <div class="lbl"><span>Meditation Soundscape</span></div>
-        <div id="toggle-audio" class="trow"><span>Cosmic Drone &amp; 7.5Hz Binaural</span><div class="sw-track"></div></div>
+        <div id="toggle-audio" class="trow"><span>Ethereal Wash &amp; 7.5Hz Binaural</span><div class="sw-track"></div></div>
         <div style="margin-top:7px;">
           <div class="lbl"><span>Volume</span><span id="vol-val">65%</span></div>
           <input id="vol-slider" type="range" min="0" max="1" step="0.02" value="0.65" />
@@ -116,9 +116,9 @@
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-    // === 1. Procedural Meditation Audio (Web Audio API) ===
+    // === 1. Smooth Meditation Audio (Ethereal Wash + 7.5Hz Binaural + Soft Bowls) ===
     class MeditationAudio {
-      constructor() { this.ctx = null; this.master = null; this.playing = false; this.vol = 0.65; this.chimeBus = null; }
+      constructor() { this.ctx = null; this.master = null; this.playing = false; this.vol = 0.65; this.chimeBus = null; this.driftTimer = null; }
       init() {
         if (this.ctx) return;
         const AC = window.AudioContext || window.webkitAudioContext;
@@ -127,26 +127,39 @@
         this.master.gain.value = 0.0001;
         this.master.connect(this.ctx.destination);
 
-        // Breathing lowpass pad
-        const lp = this.ctx.createBiquadFilter();
-        lp.type = 'lowpass'; lp.frequency.value = 340; lp.Q.value = 1.4;
-        lp.connect(this.master);
+        // 1) Velvety Pink-Noise Cosmic Air Wash (replaces heavy drone)
+        const bufSize = this.ctx.sampleRate * 4;
+        const noiseBuf = this.ctx.createBuffer(2, bufSize, this.ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = noiseBuf.getChannelData(ch);
+          let b0=0, b1=0, b2=0, b3=0, b4=0, b5=0, b6=0;
+          for (let i = 0; i < bufSize; i++) {
+            const w = Math.random() * 2 - 1;
+            b0 = 0.99886*b0 + w*0.0555179; b1 = 0.99332*b1 + w*0.0750759;
+            b2 = 0.96900*b2 + w*0.1538520; b3 = 0.86650*b3 + w*0.3104856;
+            b4 = 0.55000*b4 + w*0.5329522; b5 = -0.7616*b5 - w*0.0168980;
+            data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w*0.5362) * 0.035;
+            b6 = w * 0.115926;
+          }
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = noiseBuf; noise.loop = true;
 
+        const washFilter = this.ctx.createBiquadFilter();
+        washFilter.type = 'lowpass'; washFilter.frequency.value = 320; washFilter.Q.value = 0.7;
+
+        const washGain = this.ctx.createGain();
+        washGain.gain.value = 0.42;
+
+        // Slow ocean-like breathing LFO (~8.5 sec cycle)
         const lfo = this.ctx.createOscillator(), lfoG = this.ctx.createGain();
-        lfo.frequency.value = 0.14; lfoG.gain.value = 150;
-        lfo.connect(lfoG); lfoG.connect(lp.frequency); lfo.start();
+        lfo.frequency.value = 0.11; lfoG.gain.value = 135;
+        lfo.connect(lfoG); lfoG.connect(washFilter.frequency); lfo.start();
 
-        [68.05, 136.1, 204.15, 272.2, 340.25].forEach((f, i) => {
-          const o = this.ctx.createOscillator(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner();
-          o.type = i < 2 ? 'sine' : 'triangle';
-          o.frequency.value = f;
-          o.detune.value = (i % 2 ? -1 : 1) * i * 2.2;
-          g.gain.value = i === 0 ? 0.18 : i === 1 ? 0.14 : 0.045 / i;
-          p.pan.value = (i - 2) * 0.22;
-          o.connect(g); g.connect(p); p.connect(lp); o.start();
-        });
+        noise.connect(washFilter); washFilter.connect(washGain); washGain.connect(this.master);
+        noise.start();
 
-        // 7.5 Hz Theta/Alpha Binaural Layer (144 Hz L / 151.5 Hz R)
+        // 2) Clean 7.5 Hz Theta/Alpha Binaural Beat (144 Hz L / 151.5 Hz R)
         const bg = this.ctx.createGain(); bg.gain.value = 0.055; bg.connect(this.master);
         [[144.0, -1], [151.5, 1]].forEach(([f, pan]) => {
           const o = this.ctx.createOscillator(), p = this.ctx.createStereoPanner();
@@ -154,24 +167,44 @@
           o.connect(p); p.connect(bg); o.start();
         });
 
-        // Shimmering Delay Bus for Resonance Chimes
-        this.chimeBus = this.ctx.createGain(); this.chimeBus.gain.value = 0.42;
-        const dly = this.ctx.createDelay(1.2); dly.delayTime.value = 0.42;
-        const fb = this.ctx.createGain(); fb.gain.value = 0.46;
-        const df = this.ctx.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 1800;
+        // 3) Warm Echo Bus for Ethereal Bowls & Resonance Chimes
+        this.chimeBus = this.ctx.createGain(); this.chimeBus.gain.value = 0.40;
+        const dly = this.ctx.createDelay(1.4); dly.delayTime.value = 0.52;
+        const fb = this.ctx.createGain(); fb.gain.value = 0.48;
+        const df = this.ctx.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 1400;
         this.chimeBus.connect(this.master);
         this.chimeBus.connect(dly); dly.connect(df); df.connect(fb); fb.connect(dly); df.connect(this.master);
+      }
+      playSoftBowl() {
+        if (!this.ctx || !this.playing) return;
+        // Soft, airy pentatonic pad notes that swell gently and fade out
+        const notes = [216.0, 270.0, 324.0, 384.0, 432.0, 540.0];
+        const freq = notes[Math.floor(Math.random() * notes.length)];
+        const now = this.ctx.currentTime;
+        const o = this.ctx.createOscillator(), e = this.ctx.createGain(), p = this.ctx.createStereoPanner();
+        o.type = 'sine'; o.frequency.value = freq;
+        p.pan.value = (Math.random() - 0.5) * 1.1;
+        e.gain.setValueAtTime(0.0001, now);
+        e.gain.exponentialRampToValueAtTime(0.075, now + 2.4);
+        e.gain.exponentialRampToValueAtTime(0.0001, now + 7.2);
+        o.connect(e); e.connect(p); p.connect(this.chimeBus);
+        o.start(now); o.stop(now + 7.5);
       }
       start() {
         this.init();
         if (this.ctx.state === 'suspended') this.ctx.resume();
         this.playing = true;
-        this.master.gain.setTargetAtTime(this.vol, this.ctx.currentTime, 0.8);
+        this.master.gain.setTargetAtTime(this.vol, this.ctx.currentTime, 0.9);
+        if (!this.driftTimer) {
+          this.playSoftBowl();
+          this.driftTimer = setInterval(() => this.playSoftBowl(), 6800);
+        }
       }
       stop() {
         if (!this.ctx) return;
         this.playing = false;
         this.master.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.45);
+        if (this.driftTimer) { clearInterval(this.driftTimer); this.driftTimer = null; }
       }
       setVolume(v) {
         this.vol = v;
@@ -191,12 +224,12 @@
           o.type = 'sine';
           o.frequency.value = notes[Math.floor(Math.random() * notes.length)];
           p.pan.value = (Math.random() - 0.5) * 1.4;
-          const t0 = now + i * 0.14;
+          const t0 = now + i * 0.16;
           e.gain.setValueAtTime(0.0001, t0);
-          e.gain.exponentialRampToValueAtTime(0.18, t0 + 0.08);
-          e.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.4);
+          e.gain.exponentialRampToValueAtTime(0.14, t0 + 0.12);
+          e.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.6);
           o.connect(e); e.connect(p); p.connect(this.chimeBus);
-          o.start(t0); o.stop(t0 + 3.6);
+          o.start(t0); o.stop(t0 + 3.8);
         }
       }
     }
@@ -238,432 +271,9 @@
     const space = new THREE.Group();
     scene.add(space);
 
-    // 4A. Starfield
     const starMat = (() => {
       const n = 1800, pos = new Float32Array(n * 3), sz = new Float32Array(n), ph = new Float32Array(n);
       for (let i = 0; i < n; i++) {
         const r = 45 + Math.random() * 85, th = Math.random() * Math.PI * 2, phi = Math.acos(2 * Math.random() - 1);
         pos[i*3] = r*Math.sin(phi)*Math.cos(th); pos[i*3+1] = r*Math.sin(phi)*Math.sin(th); pos[i*3+2] = r*Math.cos(phi);
-        sz[i] = 0.7 + Math.random() * 2.0; ph[i] = Math.random() * Math.PI * 2;
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
-      g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
-      const m = new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: 0 } },
-        vertexShader: `attribute float aSize,aPhase; uniform float uTime; varying float vA;
-          void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv;
-          vA=.55+.45*sin(uTime*1.4+aPhase); gl_PointSize=clamp(aSize*(120./max(1.,-mv.z)),1.,4.5); }`,
-        fragmentShader: `varying float vA; void main(){ float d=length(gl_PointCoord-.5); if(d>.5)discard;
-          gl_FragColor=vec4(.8,.91,1.,pow(1.-d*2.,2.4)*vA*.8); }`,
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
-      });
-      space.add(new THREE.Points(g, m));
-      return m;
-    })();
-
-    // 4B. 3 Luminous Spiral Galaxies
-    const galaxies = [];
-    function addGalaxy(pos, rot, radius, branches, spin, cIn, cOut, spinSpeed) {
-      const n = 1100, p = new Float32Array(n*3), c = new Float32Array(n*3), sz = new Float32Array(n);
-      const a = new THREE.Color(cIn), b = new THREE.Color(cOut), t = new THREE.Color();
-      for (let i = 0; i < n; i++) {
-        const r = Math.pow(Math.random(), 1.65) * radius;
-        const ang = ((i % branches) / branches) * Math.PI * 2 + r * spin;
-        const sp = (Math.random() - 0.5) * (0.4 + r * 0.14);
-        p[i*3] = Math.cos(ang)*r + (Math.random()-0.5)*sp;
-        p[i*3+1] = (Math.random()-0.5)*(0.35 + r*0.06);
-        p[i*3+2] = Math.sin(ang)*r + (Math.random()-0.5)*sp;
-        t.copy(a).lerp(b, r / radius);
-        c[i*3] = t.r; c[i*3+1] = t.g; c[i*3+2] = t.b;
-        sz[i] = 1.2 + Math.random() * 2.4;
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-      g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-      g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
-      const m = new THREE.ShaderMaterial({
-        vertexShader: `attribute float aSize; varying vec3 vC; void main(){ vC=color;
-          vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv;
-          gl_PointSize=clamp(aSize*(150./max(1.,-mv.z)),1.5,9.); }`,
-        fragmentShader: `varying vec3 vC; void main(){ float d=length(gl_PointCoord-.5); if(d>.5)discard;
-          gl_FragColor=vec4(vC,pow(1.-d*2.,2.6)*.62); }`,
-        vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
-      });
-      const mesh = new THREE.Points(g, m);
-      mesh.position.set(...pos); mesh.rotation.set(...rot);
-      space.add(mesh); galaxies.push({ mesh, spinSpeed });
-    }
-    addGalaxy([-26, 14, -34], [0.85, 0.3, -0.4], 13, 3, 0.42, '#ffe7c2', '#6d5cff', 0.035);
-    addGalaxy([30, -10, -28], [-0.65, -0.4, 0.5], 11, 4, 0.38, '#c8f6ff', '#2de0b0', -0.028);
-    addGalaxy([6, 22, 32], [1.1, 0.2, 0.2], 14, 3, 0.35, '#ffd4ec', '#ff66a8', 0.024);
-
-    // 4C. 5 Orbiting Planets with Atmospheric Fresnel Glow
-    const planets = [];
-    function addPlanet(o) {
-      const grp = new THREE.Group();
-      const mat = new THREE.ShaderMaterial({
-        uniforms: { uA: { value: new THREE.Color(o.cA) }, uB: { value: new THREE.Color(o.cB) }, uRim: { value: new THREE.Color(o.rim) }, uBands: { value: o.bands }, uTime: { value: 0 } },
-        vertexShader: `varying vec3 vN,vV,vP; void main(){ vP=position; vec4 mv=modelViewMatrix*vec4(position,1.);
-          vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
-        fragmentShader: `uniform vec3 uA,uB,uRim; uniform float uBands,uTime; varying vec3 vN,vV,vP;
-          void main(){ vec3 n=normalize(vN),v=normalize(vV),l=normalize(vec3(.7,.5,.6));
-          float diff=clamp(dot(n,l)*.75+.32,.12,1.);
-          float sw=sin(vP.y*uBands+sin(vP.x*2.5+uTime*.25)*1.4)*.5+.5;
-          float fr=pow(1.-clamp(dot(n,v),0.,1.),2.8);
-          gl_FragColor=vec4(mix(uA,uB,sw)*diff+uRim*fr*.95,1.); }`
-      });
-      grp.add(new THREE.Mesh(new THREE.SphereGeometry(o.r, 32, 32), mat));
-      if (o.ring) {
-        const rm = new THREE.ShaderMaterial({
-          uniforms: { uC: { value: new THREE.Color(o.ring) } },
-          vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-          fragmentShader: `uniform vec3 uC; varying vec2 vUv; void main(){ float r=length(vUv-.5)*2.;
-            float b=.55+.45*sin(r*42.); float f=smoothstep(.58,.72,r)*(1.-smoothstep(.9,1.,r));
-            gl_FragColor=vec4(uC,f*b*.55); }`,
-          transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
-        });
-        const rMesh = new THREE.Mesh(new THREE.RingGeometry(o.r * 1.45, o.r * 2.35, 64), rm);
-        rMesh.rotation.set(Math.PI * 0.46, 0.28, 0);
-        grp.add(rMesh);
-      }
-      space.add(grp);
-      planets.push({ grp, mat, or: o.or, os: o.os, ang: o.ang, el: o.el, spin: o.spin });
-    }
-    addPlanet({ r: 1.9, or: 21, os: 0.025, ang: 0.65, el: 4.5, spin: 0.12, cA: '#3c6dff', cB: '#18c2e8', rim: '#82ebff', bands: 4.5, ring: '#98d8ff' });
-    addPlanet({ r: 2.6, or: 29, os: -0.018, ang: 2.35, el: -3.2, spin: 0.08, cA: '#d97a42', cB: '#f5be7a', rim: '#ffd99e', bands: 7.0, ring: '#ffcf91' });
-    addPlanet({ r: 1.4, or: 17, os: 0.036, ang: 4.1, el: 2.2, spin: 0.16, cA: '#8b3dff', cB: '#ff5ea8', rim: '#ffb0dc', bands: 3.5 });
-    addPlanet({ r: 1.65, or: 24, os: 0.022, ang: 5.3, el: -5.8, spin: 0.11, cA: '#139c7d', cB: '#4cf2c2', rim: '#a6ffea', bands: 5.5 });
-    addPlanet({ r: 1.15, or: 15, os: -0.042, ang: 1.45, el: -2.0, spin: 0.2, cA: '#6476a8', cB: '#b9c8f0', rim: '#dce8ff', bands: 2.5 });
-
-    // === 5. Astrolabe Root Group ===
-    const astro = new THREE.Group();
-    scene.add(astro);
-    const coreGrp = new THREE.Group();
-    astro.add(coreGrp);
-
-    const heartMat = new THREE.ShaderMaterial({
-      uniforms: { uA: { value: S.cA.clone() }, uB: { value: S.cB.clone() }, uP: { value: 0 } },
-      vertexShader: `varying vec3 vN,vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
-      fragmentShader: `uniform vec3 uA,uB; uniform float uP; varying vec3 vN,vV; void main(){
-        float d=clamp(dot(normalize(vN),normalize(vV)),0.,1.);
-        vec3 col=mix(mix(uB,uA,pow(d,1.2)),vec3(1.),pow(d,3.2)*.75)+vec3(.35,.45,.6)*uP;
-        gl_FragColor=vec4(col,.75); }`,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
-    });
-    coreGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 48, 48), heartMat));
-
-    const plasmaMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uA: { value: S.cA.clone() }, uB: { value: S.cB.clone() }, uP: { value: 0 }, uPearl: { value: 0 } },
-      vertexShader: `uniform float uTime,uP; varying vec3 vN,vV; varying float vW; void main(){
-        float w1=sin(position.x*5.+uTime*2.1)*cos(position.y*5.-uTime*1.7), w2=sin(position.z*6.+uTime*1.5);
-        vW=w1*.5+.5; vec3 p=position+normal*(w1*.045+w2*.025)*(1.+uP*1.4);
-        vec4 mv=modelViewMatrix*vec4(p,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
-      fragmentShader: `uniform vec3 uA,uB; uniform float uP,uPearl; varying vec3 vN,vV; varying float vW; void main(){
-        float fr=pow(1.-clamp(dot(normalize(vN),normalize(vV)),0.,1.),2.4);
-        vec3 b=mix(mix(uB,uA,vW),vec3(.95,.98,1.),uPearl*.6);
-        gl_FragColor=vec4(b*(.55+fr*1.1)+vec3(.5,.7,.9)*uP*.6, clamp(.1+fr*.55+uP*.2,0.,.72)); }`,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
-    });
-    coreGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.86, 64, 64), plasmaMat));
-
-    const coreHaloMat = (() => {
-      const n = 220, pos = new Float32Array(n*3), ph = new Float32Array(n), sz = new Float32Array(n);
-      for (let i = 0; i < n; i++) {
-        const r = 1.05 + Math.random()*0.55, th = Math.random()*Math.PI*2, phi = Math.acos(2*Math.random()-1);
-        pos[i*3]=r*Math.sin(phi)*Math.cos(th); pos[i*3+1]=r*Math.sin(phi)*Math.sin(th); pos[i*3+2]=r*Math.cos(phi);
-        ph[i]=Math.random()*Math.PI*2; sz[i]=1.0+Math.random()*1.8;
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
-      g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
-      const m = new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: 0 }, uC: { value: S.orb.clone() }, uP: { value: 0 }, uSF: { value: 1 }, uMax: { value: 18 } },
-        vertexShader: `attribute float aPhase,aSize; uniform float uTime,uP,uSF,uMax; varying float vG;
-          void main(){ vec3 p=position*(1.+sin(uTime*1.1+aPhase)*.07+uP*.14);
-          vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv;
-          vG=.55+.45*sin(uTime*2.+aPhase*2.); gl_PointSize=clamp(aSize*uSF*(85./max(.5,-mv.z)),1.5,uMax); }`,
-        fragmentShader: `uniform vec3 uC; uniform float uP; varying float vG; void main(){
-          float d=length(gl_PointCoord-.5); if(d>.5)discard; float c=pow(1.-d*2.,3.2);
-          gl_FragColor=vec4(mix(uC,vec3(1.),c*.45+uP*.3),c*vG*.62); }`,
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
-      });
-      coreGrp.add(new THREE.Points(g, m));
-      return m;
-    })();
-
-    // 5 Concentric Astrolabe Rings
-    const RCFGS = [
-      { r: 1.60, h: 0.24, n: 140, tx: 0.35, tz: 0.22, sy: 0.42, sx: 0.14, sz: 0.08 },
-      { r: 2.30, h: 0.30, n: 180, tx: -0.52, tz: 0.45, sy: -0.32, sx: 0.11, sz: -0.09 },
-      { r: 3.05, h: 0.34, n: 210, tx: 0.72, tz: -0.38, sy: 0.25, sx: -0.08, sz: 0.12 },
-      { r: 3.85, h: 0.38, n: 240, tx: -0.28, tz: -0.68, sy: -0.19, sx: 0.07, sz: -0.06 },
-      { r: 4.65, h: 0.42, n: 280, tx: 0.16, tz: 0.32, sy: 0.14, sx: -0.05, sz: 0.04 }
-    ];
-    const rings = RCFGS.map((cfg, idx) => {
-      const grp = new THREE.Group();
-      grp.rotation.set(cfg.tx, idx * 0.9, cfg.tz);
-      astro.add(grp);
-
-      const bandMat = new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: 0 }, uA: { value: S.rA.clone() }, uB: { value: S.rB.clone() }, uPearl: { value: 0 }, uRR: { value: cfg.r }, uPR: { value: 0 }, uPI: { value: 0 }, uSeed: { value: idx * 1.73 + 0.5 } },
-        vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-        fragmentShader: `uniform float uTime,uPearl,uRR,uPR,uPI,uSeed; uniform vec3 uA,uB; varying vec2 vUv;
-          void main(){ float a=vUv.x*6.2831853, ef=pow(max(0.,sin(vUv.y*3.14159265)),1.8);
-          float w1=sin(a*6.+uTime*.9+uSeed)*.5+.5, w2=sin(a*13.-uTime*1.4+vUv.y*3.5+uSeed*2.)*.5+.5;
-          float dp=abs(uRR-uPR), ph=exp(-dp*dp*2.8)*uPI;
-          vec3 col=mix(mix(uA,uB,w1),vec3(.95,.98,1.),uPearl*.65)+vec3(.6,.8,1.)*ph*.9;
-          gl_FragColor=vec4(col,clamp(ef*(.4+.6*(w1*.65+w2*.35))*(.2+ph*.45),0.,.72)); }`,
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
-      });
-      grp.add(new THREE.Mesh(new THREE.CylinderGeometry(cfg.r, cfg.r, cfg.h, 128, 1, true), bandMat));
-
-      const tv = [];
-      for (let i = 0; i < 72; i++) {
-        const a = (i/72)*Math.PI*2, l = (i%6===0 ? 0.55 : 0.22)*cfg.h, x = Math.cos(a)*cfg.r, z = Math.sin(a)*cfg.r;
-        tv.push(x, -l/2, z, x, l/2, z);
-      }
-      const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(tv, 3));
-      const tickMat = new THREE.LineBasicMaterial({ color: S.rA.clone(), transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false });
-      grp.add(new THREE.LineSegments(tg, tickMat));
-
-      const oa = new Float32Array(cfg.n), oo = new Float32Array(cfg.n*3), os = new Float32Array(cfg.n), op = new Float32Array(cfg.n*3);
-      for (let i = 0; i < cfg.n; i++) {
-        const a = Math.random()*Math.PI*2, rj = (Math.random()-0.5)*0.16, yj = (Math.random()-0.5)*cfg.h*1.15;
-        oa[i]=a; oo[i*3]=rj; oo[i*3+1]=yj; oo[i*3+2]=Math.random()*Math.PI*2; os[i]=1.0+Math.random()*2.0;
-        op[i*3]=Math.cos(a)*(cfg.r+rj); op[i*3+1]=yj; op[i*3+2]=Math.sin(a)*(cfg.r+rj);
-      }
-      const og = new THREE.BufferGeometry();
-      og.setAttribute('position', new THREE.BufferAttribute(op, 3));
-      og.setAttribute('aAngle', new THREE.BufferAttribute(oa, 1));
-      og.setAttribute('aOffset', new THREE.BufferAttribute(oo, 3));
-      og.setAttribute('aSize', new THREE.BufferAttribute(os, 1));
-      const orbMat = new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: 0 }, uR: { value: cfg.r }, uDir: { value: idx%2===0?1:-1 }, uC: { value: S.orb.clone() }, uPR: { value: 0 }, uPI: { value: 0 }, uSF: { value: 1 }, uMax: { value: 18 } },
-        vertexShader: `attribute float aAngle,aSize; attribute vec3 aOffset; uniform float uTime,uR,uDir,uPR,uPI,uSF,uMax; varying float vA,vPH;
-          void main(){ float a=aAngle+uTime*.28*uDir, r=uR+aOffset.x+sin(uTime*1.3+aOffset.z)*.04, y=aOffset.y+sin(uTime*1.8+aOffset.z*2.)*.06;
-          float dp=abs(uR-uPR); vPH=exp(-dp*dp*2.5)*uPI;
-          vec4 mv=modelViewMatrix*vec4(cos(a)*r,y,sin(a)*r,1.); gl_Position=projectionMatrix*mv;
-          vA=.45+.45*sin(uTime*2.2+aOffset.z); gl_PointSize=clamp(aSize*(1.+vPH*.55)*uSF*(85./max(.5,-mv.z)),1.5,uMax); }`,
-        fragmentShader: `uniform vec3 uC; varying float vA,vPH; void main(){ float d=length(gl_PointCoord-.5); if(d>.5)discard;
-          float g=pow(1.-d*2.,3.2); gl_FragColor=vec4(mix(uC,vec3(1.),g*.45+vPH*.45),g*clamp(vA*.72+vPH*.4,0.,.85)); }`,
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
-      });
-      grp.add(new THREE.Points(og, orbMat));
-      return { grp, cfg, bandMat, tickMat, orbMat, t: 0 };
-    });
-
-    const pulseMat = new THREE.ShaderMaterial({
-      uniforms: { uC: { value: S.cA.clone() }, uO: { value: 0 } },
-      vertexShader: `varying vec3 vN,vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
-      fragmentShader: `uniform vec3 uC; uniform float uO; varying vec3 vN,vV; void main(){
-        float rim=pow(1.-clamp(dot(normalize(vN),normalize(vV)),0.,1.),3.); gl_FragColor=vec4(mix(uC,vec3(1.),.35),rim*uO); }`,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
-    });
-    const pulseShell = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), pulseMat);
-    pulseShell.visible = false;
-    astro.add(pulseShell);
-
-    // === 6. In-XR 3D Floating Toast ===
-    const tc = document.createElement('canvas'); tc.width = 512; tc.height = 96;
-    const tctx = tc.getContext('2d'), ttex = new THREE.CanvasTexture(tc); ttex.colorSpace = THREE.SRGBColorSpace;
-    const tmat = new THREE.MeshBasicMaterial({ map: ttex, transparent: true, opacity: 0, depthWrite: false });
-    const toast = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.6), tmat);
-    toast.position.set(0, -5.6, 0); toast.visible = false; astro.add(toast);
-    let toastT = 0;
-    function showToast(msg) {
-      if (!S.inXR) return;
-      tctx.clearRect(0, 0, 512, 96);
-      tctx.fillStyle = 'rgba(10,16,32,0.8)'; tctx.strokeStyle = 'rgba(150,225,255,0.55)'; tctx.lineWidth = 3;
-      tctx.beginPath(); tctx.roundRect(8, 12, 496, 72, 34); tctx.fill(); tctx.stroke();
-      tctx.fillStyle = '#eef8ff'; tctx.font = '600 28px sans-serif'; tctx.textAlign = 'center'; tctx.textBaseline = 'middle';
-      tctx.fillText(msg, 256, 49);
-      ttex.needsUpdate = true; toast.visible = true; toastT = 2.5;
-    }
-
-    // === 7. UI & Actions ===
-    const $ = id => document.getElementById(id);
-    const themeBtns = document.querySelectorAll('.pill[data-theme]');
-    const camBtns = document.querySelectorAll('.cbtn[data-cam]');
-
-    function setAudio(on) { on ? audio.start() : audio.stop(); $('toggle-audio').classList.toggle('on', on); }
-    function setTheme(i) { S.theme = (i + THEMES.length) % THEMES.length; themeBtns.forEach(b => b.classList.toggle('active', +b.dataset.theme === S.theme)); showToast(`Theme: ${THEMES[S.theme].name}`); }
-    function togglePearl() { S.pearl = !S.pearl; $('toggle-pearl').classList.toggle('on', S.pearl); showToast(`Pearl-White: ${S.pearl ? 'ON' : 'OFF'}`); }
-    function toggleSyzygy() { S.syzygy = !S.syzygy; $('toggle-syzygy').classList.toggle('on', S.syzygy); showToast(S.syzygy ? 'Alignment: Syzygy' : 'Alignment: Free Orbit'); }
-    function triggerPulse() { S.pulse = true; S.pulseR = 0.25; S.pulseI = 1.0; pulseShell.visible = true; audio.playChime(S.theme); showToast('✦ Resonance Pulse'); }
-    function setSpeed(v) { S.speed = THREE.MathUtils.clamp(v, 0, 2.5); $('speed-slider').value = S.speed.toFixed(2); $('speed-val').textContent = `${S.speed.toFixed(2)}x`; }
-
-    $('collapse-btn').onclick = e => { const c = $('ui').classList.toggle('collapsed'); e.target.textContent = c ? '+' : '−'; };
-    $('toggle-audio').onclick = () => setAudio(!audio.playing);
-    $('vol-slider').oninput = e => { const v = +e.target.value; audio.setVolume(v); $('vol-val').textContent = `${Math.round(v*100)}%`; };
-    themeBtns.forEach(b => b.onclick = () => setTheme(+b.dataset.theme));
-    $('btn-pulse').onclick = triggerPulse;
-    $('toggle-pearl').onclick = togglePearl;
-    $('toggle-syzygy').onclick = toggleSyzygy;
-    $('speed-slider').oninput = e => setSpeed(+e.target.value);
-    camBtns.forEach(b => b.onclick = () => {
-      S.cam = b.dataset.cam; camBtns.forEach(x => x.classList.toggle('active', x === b));
-      if (S.cam === 'core') { camera.position.set(0, 1, 4.1); controls.target.set(0, 0, 0); }
-      else if (S.cam === 'free') { camera.position.set(0, 3.4, 11.2); controls.target.set(0, 0, 0); }
-    });
-    window.addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); triggerPulse(); } });
-
-    // === 8. WebXR VR + Mixed Reality Passthrough ===
-    const btnVR = $('btn-vr'), btnAR = $('btn-ar'), xrStat = $('xr-status');
-    (async () => {
-      if (!('xr' in navigator)) { xrStat.textContent = 'Open this HTTPS URL in Meta Quest Browser.'; return; }
-      const [vr, ar] = await Promise.all([
-        navigator.xr.isSessionSupported('immersive-vr').catch(() => false),
-        navigator.xr.isSessionSupported('immersive-ar').catch(() => false)
-      ]);
-      btnVR.disabled = !vr; btnAR.disabled = !ar;
-      xrStat.textContent = vr && ar ? 'Quest VR & Mixed Reality ready.' : vr ? 'Immersive VR ready.' : ar ? 'Mixed Reality AR ready.' : 'Open in Meta Quest Browser to launch VR/AR.';
-    })();
-
-    async function startXR(mode) {
-      if (S.xrSession) { await S.xrSession.end(); return; }
-      setAudio(true);
-      try {
-        const sess = await navigator.xr.requestSession(mode, { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
-        S.xrSession = sess; S.inXR = true;
-        sess.addEventListener('end', () => {
-          S.xrSession = null; S.inXR = false;
-          renderer.setClearColor(0x03050c, 1); space.visible = true;
-          astro.position.set(0, 0, 0); astro.scale.setScalar(1); toast.visible = false; controls.enabled = true;
-        });
-        await renderer.xr.setSession(sess);
-        controls.enabled = false;
-        const isAR = mode === 'immersive-ar';
-        renderer.setClearColor(isAR ? 0x000000 : 0x03050c, isAR ? 0 : 1);
-        space.visible = !isAR;
-        S.xrScale = 0.30; S.xrPos.set(0, 1.45, -2.5);
-        astro.position.copy(S.xrPos); astro.scale.setScalar(S.xrScale);
-        showToast(isAR ? 'Aetherium XR • Mixed Reality' : 'Aetherium XR • Deep Space VR');
-      } catch (err) { xrStat.textContent = `XR Error: ${err.message}`; }
-    }
-    btnVR.onclick = () => startXR('immersive-vr');
-    btnAR.onclick = () => startXR('immersive-ar');
-
-    // === 9. Quest Controllers & Haptics ===
-    function haptic(ctrl, str = 0.65, ms = 85) {
-      const h = ctrl.userData.src?.gamepad?.hapticActuators?.[0];
-      if (h) try { h.pulse(str, ms); } catch (_) {}
-    }
-    for (let i = 0; i < 2; i++) {
-      const c = renderer.xr.getController(i);
-      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.015, 12, 12), new THREE.MeshBasicMaterial({ color: 0xa8e8ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
-      const ray = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -0.35)]), new THREE.LineBasicMaterial({ color: 0x80d4ff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending }));
-      c.add(tip, ray); c.visible = false; scene.add(c);
-      c.addEventListener('connected', e => { c.userData.src = e.data; c.visible = true; });
-      c.addEventListener('disconnected', () => { c.userData.src = null; c.visible = false; });
-      c.addEventListener('selectstart', () => { triggerPulse(); haptic(c, 0.72, 95); });
-      c.addEventListener('squeezestart', () => { togglePearl(); haptic(c, 0.35, 55); });
-    }
-
-    function pollXR(dt) {
-      const sess = renderer.xr.getSession(); if (!sess) return;
-      for (const src of sess.inputSources) {
-        const gp = src.gamepad; if (!gp) continue;
-        const k = src.handedness || 'u', prev = S.prevBtns.get(k) || { b4: false, b5: false };
-        const b4 = Boolean(gp.buttons[4]?.pressed), b5 = Boolean(gp.buttons[5]?.pressed);
-        if (b4 && !prev.b4) setTheme(S.theme + 1);
-        if (b5 && !prev.b5) toggleSyzygy();
-        S.prevBtns.set(k, { b4, b5 });
-
-        const x = gp.axes.length >= 4 ? gp.axes[2] : (gp.axes[0] || 0);
-        const y = gp.axes.length >= 4 ? gp.axes[3] : (gp.axes[1] || 0);
-        if (src.handedness === 'left') {
-          if (Math.abs(x) > 0.16) S.xrPos.x += x * dt * 1.15;
-          if (Math.abs(y) > 0.16) S.xrPos.z += y * dt * 1.15;
-          astro.position.lerp(S.xrPos, 0.25);
-        } else if (src.handedness === 'right') {
-          if (Math.abs(y) > 0.16) { S.xrScale = THREE.MathUtils.clamp(S.xrScale - y * dt * 0.24, 0.1, 0.65); astro.scale.setScalar(S.xrScale); }
-          if (Math.abs(x) > 0.16) setSpeed(S.speed + x * dt * 1.1);
-        }
-      }
-    }
-
-    // === 10. Animation Loop ===
-    const clock = new THREE.Clock();
-    let simT = 0;
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    renderer.setAnimationLoop(() => {
-      const dt = Math.min(clock.getDelta(), 0.05);
-      simT += dt * Math.max(0.05, S.speed);
-      const el = clock.elapsedTime;
-
-      const th = THEMES[S.theme], la = Math.min(1, dt * 3.2);
-      S.cA.lerp(th.cA, la); S.cB.lerp(th.cB, la); S.rA.lerp(th.rA, la); S.rB.lerp(th.rB, la);
-      S.orb.lerp(S.pearl ? PEARL : th.orb, la);
-      S.curPearl = THREE.MathUtils.lerp(S.curPearl, S.pearl ? 1 : 0, la);
-
-      if (S.pulse) {
-        S.pulseR += dt * 4.4; S.pulseI = Math.max(0, 1 - S.pulseR / 6.2);
-        pulseShell.scale.setScalar(S.pulseR);
-        pulseMat.uniforms.uC.value.copy(S.cA); pulseMat.uniforms.uO.value = S.pulseI * 0.35;
-        if (S.pulseR > 6.4) { S.pulse = false; S.pulseI = 0; pulseShell.visible = false; }
-      }
-
-      const cp = S.pulse ? Math.max(0, 1 - S.pulseR / 1.8) : 0;
-      heartMat.uniforms.uA.value.copy(S.cA); heartMat.uniforms.uB.value.copy(S.cB); heartMat.uniforms.uP.value = cp;
-      plasmaMat.uniforms.uTime.value = simT; plasmaMat.uniforms.uA.value.copy(S.cA); plasmaMat.uniforms.uB.value.copy(S.cB); plasmaMat.uniforms.uP.value = cp; plasmaMat.uniforms.uPearl.value = S.curPearl;
-
-      const sf = S.inXR ? S.xrScale * 0.55 : 0.9, maxP = S.inXR ? 11.0 : 18.0;
-      coreHaloMat.uniforms.uTime.value = simT; coreHaloMat.uniforms.uC.value.copy(S.orb); coreHaloMat.uniforms.uP.value = cp; coreHaloMat.uniforms.uSF.value = sf; coreHaloMat.uniforms.uMax.value = maxP;
-      coreGrp.rotation.y += dt * 0.18 * S.speed;
-
-      for (const r of rings) {
-        r.t += dt * S.speed;
-        if (S.syzygy) {
-          r.grp.rotation.x = THREE.MathUtils.lerp(r.grp.rotation.x, 0.18, dt * 2.4);
-          r.grp.rotation.z = THREE.MathUtils.lerp(r.grp.rotation.z, 0, dt * 2.4);
-          r.grp.rotation.y += dt * r.cfg.sy * S.speed;
-        } else {
-          r.grp.rotation.x += dt * r.cfg.sx * S.speed;
-          r.grp.rotation.y += dt * r.cfg.sy * S.speed;
-          r.grp.rotation.z += dt * r.cfg.sz * S.speed;
-        }
-        r.bandMat.uniforms.uTime.value = r.t; r.bandMat.uniforms.uA.value.copy(S.rA); r.bandMat.uniforms.uB.value.copy(S.rB);
-        r.bandMat.uniforms.uPearl.value = S.curPearl; r.bandMat.uniforms.uPR.value = S.pulseR; r.bandMat.uniforms.uPI.value = S.pulseI;
-        r.tickMat.color.copy(S.pearl ? PEARL : S.rA);
-        r.orbMat.uniforms.uTime.value = r.t; r.orbMat.uniforms.uC.value.copy(S.orb); r.orbMat.uniforms.uPR.value = S.pulseR; r.orbMat.uniforms.uPI.value = S.pulseI; r.orbMat.uniforms.uSF.value = sf; r.orbMat.uniforms.uMax.value = maxP;
-      }
-
-      if (space.visible) {
-        starMat.uniforms.uTime.value = el;
-        space.rotation.y += dt * 0.005;
-        for (const g of galaxies) g.mesh.rotation.y += dt * g.spinSpeed;
-        for (const p of planets) {
-          p.ang += dt * p.os;
-          p.grp.position.set(Math.cos(p.ang) * p.or, p.el + Math.sin(p.ang * 2) * 0.6, Math.sin(p.ang) * p.or);
-          p.grp.rotation.y += dt * p.spin;
-          p.mat.uniforms.uTime.value = el;
-        }
-      }
-
-      if (S.inXR) {
-        pollXR(dt);
-        if (toastT > 0) {
-          toastT -= dt; tmat.opacity = Math.min(1, toastT * 1.4); toast.lookAt(camera.position);
-          if (toastT <= 0) toast.visible = false;
-        }
-      } else if (S.cam === 'cinematic') {
-        const a = el * 0.14;
-        camera.position.lerp(new THREE.Vector3(Math.sin(a)*11.4, 2.6 + Math.sin(el*0.22)*1.4, Math.cos(a)*11.4), dt * 1.2);
-        camera.lookAt(0, 0, 0);
-      } else {
-        controls.update();
-      }
-
-      renderer.render(scene, camera);
-    });
-  </script>
-</body>
-</html>
+        sz[i] = 0.7 + Math.random() * 2.0; ph[i] = Math.random
