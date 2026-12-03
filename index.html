@@ -330,8 +330,24 @@
     addGalaxy([30, -10, -28], [-0.65, -0.4, 0.5], 11, 4, 0.38, '#c8f6ff', '#2de0b0', -0.028);
     addGalaxy([6, 22, 32], [1.1, 0.2, 0.2], 14, 3, 0.35, '#ffd4ec', '#ff66a8', 0.024);
 
+const solarPlane = new THREE.Group();
+    solarPlane.rotation.set(0.10, 0, 0.06); // Unified ecliptic plane
+    space.add(solarPlane);
+
     const planets = [];
     function addPlanet(o) {
+      // Visible orbital track ring
+      const segs = 128, pts = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(a) * o.or, 0, Math.sin(a) * o.or));
+      }
+      const orbitLine = new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color: o.rim, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      solarPlane.add(orbitLine);
+
       const grp = new THREE.Group();
       const mat = new THREE.ShaderMaterial({
         uniforms: { uA: { value: new THREE.Color(o.cA) }, uB: { value: new THREE.Color(o.cB) }, uRim: { value: new THREE.Color(o.rim) }, uBands: { value: o.bands }, uTime: { value: 0 } },
@@ -344,7 +360,9 @@
           float fr=pow(1.-clamp(dot(n,v),0.,1.),2.8);
           gl_FragColor=vec4(mix(uA,uB,sw)*diff+uRim*fr*.95,1.); }`
       });
-      grp.add(new THREE.Mesh(new THREE.SphereGeometry(o.r, 32, 32), mat));
+      const sphere = new THREE.Mesh(new THREE.SphereGeometry(o.r, 32, 32), mat);
+      grp.add(sphere);
+
       if (o.ring) {
         const rm = new THREE.ShaderMaterial({
           uniforms: { uC: { value: new THREE.Color(o.ring) } },
@@ -355,17 +373,23 @@
           transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
         });
         const rMesh = new THREE.Mesh(new THREE.RingGeometry(o.r * 1.45, o.r * 2.35, 64), rm);
-        rMesh.rotation.set(Math.PI * 0.46, 0.28, 0);
+        rMesh.rotation.set(Math.PI * 0.44, 0.25, 0);
         grp.add(rMesh);
       }
-      space.add(grp);
-      planets.push({ grp, mat, or: o.or, os: o.os, ang: o.ang, el: o.el, spin: o.spin });
+
+      grp.rotation.z = o.tilt || 0.15;
+      solarPlane.add(grp);
+      planets.push({ grp, sphere, mat, or: o.or, os: o.os, ang: o.ang, spin: o.spin });
     }
-    addPlanet({ r: 1.9, or: 21, os: 0.025, ang: 0.65, el: 4.5, spin: 0.12, cA: '#3c6dff', cB: '#18c2e8', rim: '#82ebff', bands: 4.5, ring: '#98d8ff' });
-    addPlanet({ r: 2.6, or: 29, os: -0.018, ang: 2.35, el: -3.2, spin: 0.08, cA: '#d97a42', cB: '#f5be7a', rim: '#ffd99e', bands: 7.0, ring: '#ffcf91' });
-    addPlanet({ r: 1.4, or: 17, os: 0.036, ang: 4.1, el: 2.2, spin: 0.16, cA: '#8b3dff', cB: '#ff5ea8', rim: '#ffb0dc', bands: 3.5 });
-    addPlanet({ r: 1.65, or: 24, os: 0.022, ang: 5.3, el: -5.8, spin: 0.11, cA: '#139c7d', cB: '#4cf2c2', rim: '#a6ffea', bands: 5.5 });
-    addPlanet({ r: 1.15, or: 15, os: -0.042, ang: 1.45, el: -2.0, spin: 0.2, cA: '#6476a8', cB: '#b9c8f0', rim: '#dce8ff', bands: 2.5 });
+
+    // 7 planets organized in concentric Keplerian orbits (inner = faster, outer = slower)
+    addPlanet({ r: 0.65, or: 10.5, os: 0.110, ang: 0.4, tilt: 0.05, spin: 0.25, cA: '#8c857b', cB: '#c4bcb0', rim: '#e0d8cc', bands: 2.5 }); // Mercury-like
+    addPlanet({ r: 0.95, or: 14.0, os: 0.082, ang: 2.1, tilt: 0.08, spin: 0.18, cA: '#d99b52', cB: '#f5cfa0', rim: '#ffe6bd', bands: 4.0 }); // Venus-like
+    addPlanet({ r: 1.05, or: 18.0, os: 0.062, ang: 4.0, tilt: 0.41, spin: 0.22, cA: '#1d65d1', cB: '#38c9a5', rim: '#8ce6ff', bands: 3.5 }); // Earth-like
+    addPlanet({ r: 0.80, or: 22.0, os: 0.048, ang: 5.4, tilt: 0.43, spin: 0.20, cA: '#b84a2d', cB: '#e37b54', rim: '#ffb08f', bands: 3.0 }); // Mars-like
+    addPlanet({ r: 2.35, or: 28.0, os: 0.032, ang: 1.2, tilt: 0.06, spin: 0.32, cA: '#c97c47', cB: '#f2c99b', rim: '#ffe0b8', bands: 8.5 }); // Jupiter-like
+    addPlanet({ r: 1.95, or: 35.0, os: 0.022, ang: 3.3, tilt: 0.46, spin: 0.28, cA: '#d4b475', cB: '#f0dcb0', rim: '#ffefc7', bands: 6.5, ring: '#ffe4b5' }); // Saturn-like
+    addPlanet({ r: 1.45, or: 42.0, os: 0.015, ang: 5.0, tilt: 0.50, spin: 0.16, cA: '#2458d6', cB: '#47b8ff', rim: '#9ce6ff', bands: 5.0, ring: '#8fd8ff' }); // Neptune-like
 
     // === 5. Astrolabe Root Group ===
     const astro = new THREE.Group();
@@ -645,12 +669,12 @@
       plasmaMat.uniforms.uTime.value = simT; plasmaMat.uniforms.uA.value.copy(S.cA); plasmaMat.uniforms.uB.value.copy(S.cB); plasmaMat.uniforms.uP.value = cp; plasmaMat.uniforms.uPearl.value = S.curPearl;
 
       const sf = S.inXR ? S.xrScale * 0.55 : 0.9, maxP = S.inXR ? 11.0 : 18.0;
-      coreHaloMat.uniforms.uTime.value = simT; coreHaloMat.uniforms.uC.value.copy(S.orb); coreHaloMat.uniforms.uP.value = cp; coreHaloMat.uniforms.uSF.value = sf; coreHaloMat.uniforms.uMax.value = maxP;
-      coreGrp.rotation.y += dt * 0.18 * S.speed;
-
-      for (const r of rings) {
-        r.t += dt * S.speed;
-        if (S.syzygy) {
+     for (const p of planets) {
+          p.ang += dt * p.os * S.speed;
+          p.grp.position.set(Math.cos(p.ang) * p.or, 0, Math.sin(p.ang) * p.or);
+          p.sphere.rotation.y += dt * p.spin;
+          p.mat.uniforms.uTime.value = el;
+        }
           r.grp.rotation.x = THREE.MathUtils.lerp(r.grp.rotation.x, 0.18, dt * 2.4);
           r.grp.rotation.z = THREE.MathUtils.lerp(r.grp.rotation.z, 0, dt * 2.4);
           r.grp.rotation.y += dt * r.cfg.sy * S.speed;
