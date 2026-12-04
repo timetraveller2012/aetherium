@@ -42,6 +42,15 @@
     #zen-exit:hover, #zen-exit:focus-visible { opacity: 0.9; }
     body.zen-mode #ui, body.zen-mode #hint { display: none; }
     body.zen-mode #zen-exit { display: block; }
+    #planet-card { display: none; position: fixed; left: 16px; bottom: 58px; width: 270px; padding: 14px; border: 1px solid var(--card-accent, #8ee0ff); border-radius: 14px; background: rgba(8,12,24,0.78); box-shadow: 0 12px 36px rgba(0,0,0,0.45), 0 0 22px rgba(100,190,255,0.14); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); z-index: 25; }
+    #planet-card.visible { display: block; }
+    #planet-card h2 { color: var(--card-accent, #8ee0ff); font-size: 15px; margin-bottom: 10px; }
+    #planet-card dl { display: grid; gap: 7px; color: var(--mut); font-size: 11px; }
+    #planet-card dl div { display: flex; justify-content: space-between; gap: 12px; }
+    #planet-card dd { color: var(--txt); text-align: right; }
+    #return-system { margin-top: 12px; width: 100%; padding: 7px; border: 1px solid var(--card-accent, #8ee0ff); border-radius: 8px; background: rgba(255,255,255,0.06); color: var(--txt); cursor: pointer; }
+    #planet-card .card-hint { margin-top: 7px; color: var(--mut); font-size: 10px; text-align: center; }
+    body.zen-mode #ui, body.zen-mode #hint, body.zen-mode #planet-card { display: none; }
   </style>
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
@@ -116,8 +125,19 @@
       </details>
     </div>
   </div>
-  <div id="hint">Drag to Orbit • Scroll to Zoom • Space for Resonance Pulse</div>
+  <div id="hint">Drag to Orbit • Scroll to Zoom • Click a planet to inspect • Space for Pulse</div>
   <button id="zen-exit" type="button">Exit Zen (Z)</button>
+  <section id="planet-card" role="dialog" aria-modal="false" aria-labelledby="planet-name" aria-hidden="true">
+    <h2 id="planet-name"></h2>
+    <dl>
+      <div><dt>Orbit radius</dt><dd id="planet-orbit"></dd></div>
+      <div><dt>Relative speed</dt><dd id="planet-speed"></dd></div>
+      <div><dt>Moons</dt><dd id="planet-moons"></dd></div>
+      <div><dt>Rings</dt><dd id="planet-rings"></dd></div>
+    </dl>
+    <button id="return-system" type="button">Return to System</button>
+    <p class="card-hint">Or click empty space / press Esc</p>
+  </section>
 
   <script type="module">
     import * as THREE from 'three';
@@ -239,6 +259,22 @@
           o.start(t0); o.stop(t0 + 3.8);
         }
       }
+      playSyzygyChord(themeIdx = 0) {
+        if (!this.ctx || !this.playing) return;
+        const roots = [216, 204, 192, 198], intervals = [0, 4, 7, 12], now = this.ctx.currentTime;
+        intervals.forEach((semitones, i) => {
+          const o = this.ctx.createOscillator(), e = this.ctx.createGain(), p = this.ctx.createStereoPanner();
+          const t0 = now + i * 0.22;
+          o.type = 'sine';
+          o.frequency.value = roots[themeIdx % roots.length] * Math.pow(2, semitones / 12);
+          p.pan.value = (i - 1.5) * 0.22;
+          e.gain.setValueAtTime(0.0001, t0);
+          e.gain.exponentialRampToValueAtTime(0.055, t0 + 0.16);
+          e.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.8);
+          o.connect(e); e.connect(p); p.connect(this.chimeBus);
+          o.start(t0); o.stop(t0 + 3);
+        });
+      }
     }
     const audio = new MeditationAudio();
 
@@ -272,7 +308,32 @@
     const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.05, 260);
     camera.position.set(0, 3.4, 11.2);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true; controls.dampingFactor = 0.055; controls.minDistance = 2.4; controls.maxDistance = 28;
+    controls.enableDamping = true; controls.dampingFactor = 0.055; controls.minDistance = 2.4; controls.maxDistance = 60;
+    let focusedPlanet = null, focusReturning = false, focusDistance = 6;
+    const focusDirection = new THREE.Vector3(0, 0, 1);
+    const focusWorldPosition = new THREE.Vector3();
+    const focusCameraPosition = new THREE.Vector3();
+    const focusReturnPosition = new THREE.Vector3();
+    const focusReturnTarget = new THREE.Vector3();
+    const focusViewerPosition = new THREE.Vector3();
+    const focusViewerDirection = new THREE.Vector3();
+    const focusDesiredWorld = new THREE.Vector3();
+    const focusDesiredLocal = new THREE.Vector3();
+    const focusSolarOffset = new THREE.Vector3();
+    const focusSolarPosition = new THREE.Vector3();
+    const focusCardCanvas = document.createElement('canvas');
+    focusCardCanvas.width = 512; focusCardCanvas.height = 320;
+    const focusCardContext = focusCardCanvas.getContext('2d');
+    const focusCardTexture = new THREE.CanvasTexture(focusCardCanvas);
+    focusCardTexture.colorSpace = THREE.SRGBColorSpace;
+    const focusCardMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.75, 1.1),
+      new THREE.MeshBasicMaterial({ map: focusCardTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    );
+    focusCardMesh.position.set(-1.35, -0.32, -3.2);
+    focusCardMesh.renderOrder = 20;
+    focusCardMesh.visible = false;
+    camera.add(focusCardMesh);
 
     // === 4. Deep-Space Backdrop: Stars, Spiral Galaxies & Planets ===
     const space = new THREE.Group();
@@ -340,6 +401,9 @@
 const solarPlane = new THREE.Group();
     solarPlane.rotation.set(0.10, 0, 0.06); // One shared, subtly inclined ecliptic plane
     space.add(solarPlane);
+    let solarPlaneFocusSaved = false, solarPlaneReturnScale = 1;
+    const solarPlaneReturnPosition = new THREE.Vector3();
+    let syzygyTarget = 0, syzygyTriggered = false;
 
     const planets = [];
     const asteroidBelt = (() => {
@@ -447,17 +511,28 @@ const solarPlane = new THREE.Group();
 
       grp.rotation.z = o.tilt || 0.15;
       solarPlane.add(grp);
-      planets.push({ grp, sphere, mat, trail, trailMaterial, trailPositions, trailCount, or: o.or, os: o.os, ang: o.ang, spin: o.spin });
+      planets.push({
+        name: o.name, radius: o.r, moonNote: o.moonNote, ringNote: o.ringNote,
+        grp, sphere, mat, trail, trailMaterial, trailPositions, trailCount,
+        or: o.or, os: o.os, ang: o.ang, spin: o.spin
+      });
     }
 
     // 7 planets organized in concentric Keplerian orbits (inner = faster, outer = slower)
-    addPlanet({ r: 0.65, or: 10.5, os: 0.110, ang: 0.4, tilt: 0.05, spin: 0.25, cA: '#8c857b', cB: '#c4bcb0', rim: '#e0d8cc', bands: 2.5 }); // Mercury-like
-    addPlanet({ r: 0.95, or: 14.0, os: 0.082, ang: 2.1, tilt: 0.08, spin: 0.18, cA: '#d99b52', cB: '#f5cfa0', rim: '#ffe6bd', bands: 4.0 }); // Venus-like
-    addPlanet({ r: 1.05, or: 18.0, os: 0.062, ang: 4.0, tilt: 0.41, spin: 0.22, cA: '#1d65d1', cB: '#38c9a5', rim: '#8ce6ff', bands: 3.5 }); // Earth-like
-    addPlanet({ r: 0.80, or: 22.0, os: 0.048, ang: 5.4, tilt: 0.43, spin: 0.20, cA: '#b84a2d', cB: '#e37b54', rim: '#ffb08f', bands: 3.0 }); // Mars-like
-    addPlanet({ r: 2.35, or: 28.0, os: 0.032, ang: 1.2, tilt: 0.06, spin: 0.32, cA: '#c97c47', cB: '#f2c99b', rim: '#ffe0b8', bands: 8.5 }); // Jupiter-like
-    addPlanet({ r: 1.95, or: 35.0, os: 0.022, ang: 3.3, tilt: 0.46, spin: 0.28, cA: '#d4b475', cB: '#f0dcb0', rim: '#ffefc7', bands: 6.5, ring: '#ffe4b5', ringSystem: true }); // Saturn-like
-    addPlanet({ r: 1.45, or: 42.0, os: 0.015, ang: 5.0, tilt: 0.50, spin: 0.16, cA: '#2458d6', cB: '#47b8ff', rim: '#9ce6ff', bands: 5.0, ring: '#8fd8ff' }); // Neptune-like
+    addPlanet({ name: 'Mercury', moonNote: 'None in this model', ringNote: 'None', r: 0.65, or: 10.5, os: 0.110, ang: 0.4, tilt: 0.05, spin: 0.25, cA: '#8c857b', cB: '#c4bcb0', rim: '#e0d8cc', bands: 2.5 }); // Mercury-like
+    addPlanet({ name: 'Venus', moonNote: 'None in this model', ringNote: 'None', r: 0.95, or: 14.0, os: 0.082, ang: 2.1, tilt: 0.08, spin: 0.18, cA: '#d99b52', cB: '#f5cfa0', rim: '#ffe6bd', bands: 4.0 }); // Venus-like
+    addPlanet({ name: 'Earth', moonNote: '1 modeled moon', ringNote: 'None', r: 1.05, or: 18.0, os: 0.062, ang: 4.0, tilt: 0.41, spin: 0.22, cA: '#1d65d1', cB: '#38c9a5', rim: '#8ce6ff', bands: 3.5 }); // Earth-like
+    addPlanet({ name: 'Mars', moonNote: 'None in this model', ringNote: 'None', r: 0.80, or: 22.0, os: 0.048, ang: 5.4, tilt: 0.43, spin: 0.20, cA: '#b84a2d', cB: '#e37b54', rim: '#ffb08f', bands: 3.0 }); // Mars-like
+    addPlanet({ name: 'Jupiter', moonNote: '2 modeled moons', ringNote: 'None', r: 2.35, or: 28.0, os: 0.032, ang: 1.2, tilt: 0.06, spin: 0.32, cA: '#c97c47', cB: '#f2c99b', rim: '#ffe0b8', bands: 8.5 }); // Jupiter-like
+    addPlanet({ name: 'Saturn', moonNote: 'None in this model', ringNote: 'Prominent multi-band rings', r: 1.95, or: 35.0, os: 0.022, ang: 3.3, tilt: 0.46, spin: 0.28, cA: '#d4b475', cB: '#f0dcb0', rim: '#ffefc7', bands: 6.5, ring: '#ffe4b5', ringSystem: true }); // Saturn-like
+    addPlanet({ name: 'Neptune', moonNote: 'None in this model', ringNote: 'Faint decorative ring', r: 1.45, or: 42.0, os: 0.015, ang: 5.0, tilt: 0.50, spin: 0.16, cA: '#2458d6', cB: '#47b8ff', rim: '#9ce6ff', bands: 5.0, ring: '#8fd8ff' }); // Neptune-like
+
+    const planetRaycaster = new THREE.Raycaster();
+    const planetPointer = new THREE.Vector2();
+    const planetMeshes = planets.map(planet => {
+      planet.sphere.userData.planet = planet;
+      return planet.sphere;
+    });
 
     const moons = [];
     function addMoon(hostIndex, radius, orbitRadius, speed, phase) {
@@ -646,6 +721,21 @@ const solarPlane = new THREE.Group();
     pulseShell.visible = false;
     astro.add(pulseShell);
 
+    const syzygyWaveMat = new THREE.ShaderMaterial({
+      uniforms: { uC: { value: S.orb.clone() }, uO: { value: 0 } },
+      vertexShader: `varying vec3 vN,vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.);
+        vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+      fragmentShader: `uniform vec3 uC; uniform float uO; varying vec3 vN,vV; void main(){
+        float rim=pow(1.-clamp(dot(normalize(vN),normalize(vV)),0.,1.),1.8);
+        gl_FragColor=vec4(uC,rim*uO); }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+    });
+    const syzygyWave = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), syzygyWaveMat);
+    syzygyWave.visible = false;
+    astro.add(syzygyWave);
+    let syzygyWaveRadius = 0, syzygyWaveIntensity = 0;
+    const GOLD = new THREE.Color('#ffd783');
+
     // === 6. In-XR 3D Floating Toast ===
     const tc = document.createElement('canvas'); tc.width = 512; tc.height = 96;
     const tctx = tc.getContext('2d'), ttex = new THREE.CanvasTexture(tc); ttex.colorSpace = THREE.SRGBColorSpace;
@@ -668,10 +758,102 @@ const solarPlane = new THREE.Group();
     const themeBtns = document.querySelectorAll('.pill[data-theme]');
     const camBtns = document.querySelectorAll('.cbtn[data-cam]');
 
+    function drawInspectionCard(planet) {
+      const accent = THEMES[S.theme].orb.getStyle();
+      const ctx = focusCardContext;
+      ctx.clearRect(0, 0, focusCardCanvas.width, focusCardCanvas.height);
+      ctx.fillStyle = 'rgba(8,12,24,0.94)';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(10, 10, 492, 300, 24); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = accent;
+      ctx.font = '600 34px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText(planet.name, 34, 58);
+      const rows = [
+        ['ORBIT RADIUS', `${planet.or.toFixed(1)} units`],
+        ['RELATIVE SPEED', `${planet.os.toFixed(3)}x`],
+        ['MOONS', planet.moonNote],
+        ['RINGS', planet.ringNote]
+      ];
+      rows.forEach((row, i) => {
+        const y = 105 + i * 41;
+        ctx.fillStyle = 'rgba(205,222,250,0.72)';
+        ctx.font = '500 16px sans-serif'; ctx.fillText(row[0], 34, y);
+        ctx.fillStyle = '#eef5ff';
+        ctx.font = '500 17px sans-serif'; ctx.textAlign = 'right';
+        ctx.fillText(row[1], 478, y);
+        ctx.textAlign = 'left';
+      });
+      ctx.fillStyle = 'rgba(205,222,250,0.72)';
+      ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('SELECT EMPTY SPACE OR PRESS ESC TO RETURN', 256, 288);
+      focusCardTexture.needsUpdate = true;
+
+      $('planet-name').textContent = planet.name;
+      $('planet-orbit').textContent = `${planet.or.toFixed(1)} units`;
+      $('planet-speed').textContent = `${planet.os.toFixed(3)}x`;
+      $('planet-moons').textContent = planet.moonNote;
+      $('planet-rings').textContent = planet.ringNote;
+      document.documentElement.style.setProperty('--card-accent', accent);
+    }
+
+    function syncInspectionCard() {
+      const hasFocus = Boolean(focusedPlanet);
+      $('planet-card').classList.toggle('visible', hasFocus && !S.inXR && !S.zen);
+      $('planet-card').setAttribute('aria-hidden', String(!hasFocus || S.inXR || S.zen));
+      focusCardMesh.visible = hasFocus && S.inXR && !S.zen;
+    }
+
+    function inspectPlanet(planet) {
+      if (!planet) return;
+      if (!focusedPlanet && !focusReturning) {
+        focusReturnPosition.copy(camera.position);
+        focusReturnTarget.copy(controls.target);
+        solarPlaneReturnPosition.copy(solarPlane.position);
+        solarPlaneReturnScale = solarPlane.scale.x;
+        solarPlaneFocusSaved = true;
+      }
+      focusedPlanet = planet;
+      focusReturning = false;
+      focusDirection.subVectors(camera.position, controls.target);
+      if (focusDirection.lengthSq() < 0.001) focusDirection.set(0, 0, 1);
+      focusDirection.normalize();
+      focusDistance = Math.max(planet.radius * 4.5, 4.5);
+      controls.enabled = false;
+      drawInspectionCard(planet);
+      syncInspectionCard();
+    }
+
+    function returnToSystem() {
+      if (!focusedPlanet) return;
+      focusedPlanet = null;
+      focusReturning = true;
+      syncInspectionCard();
+    }
+
     function setAudio(on) { on ? audio.start() : audio.stop(); $('toggle-audio').classList.toggle('on', on); }
-    function setTheme(i) { S.theme = (i + THEMES.length) % THEMES.length; themeBtns.forEach(b => b.classList.toggle('active', +b.dataset.theme === S.theme)); showToast(`Theme: ${THEMES[S.theme].name}`); }
+    function setTheme(i) {
+      S.theme = (i + THEMES.length) % THEMES.length;
+      themeBtns.forEach(b => b.classList.toggle('active', +b.dataset.theme === S.theme));
+      document.documentElement.style.setProperty('--card-accent', THEMES[S.theme].orb.getStyle());
+      if (focusedPlanet) drawInspectionCard(focusedPlanet);
+      showToast(`Theme: ${THEMES[S.theme].name}`);
+    }
     function togglePearl() { S.pearl = !S.pearl; $('toggle-pearl').classList.toggle('on', S.pearl); showToast(`Pearl-White: ${S.pearl ? 'ON' : 'OFF'}`); }
-    function toggleSyzygy() { S.syzygy = !S.syzygy; $('toggle-syzygy').classList.toggle('on', S.syzygy); showToast(S.syzygy ? 'Alignment: Syzygy' : 'Alignment: Free Orbit'); }
+    function toggleSyzygy() {
+      S.syzygy = !S.syzygy;
+      $('toggle-syzygy').classList.toggle('on', S.syzygy);
+      if (S.syzygy) {
+        let x = 0, z = 0;
+        for (const p of planets) { x += Math.cos(p.ang); z += Math.sin(p.ang); }
+        syzygyTarget = Math.hypot(x, z) < 0.001 ? planets[0].ang : Math.atan2(z, x);
+        syzygyTriggered = false;
+        showToast('Harmonic Alignment: Seeking');
+      } else {
+        syzygyTriggered = false;
+        showToast('Alignment: Free Orbit');
+      }
+    }
     function toggleBreathing() {
       S.breathing = !S.breathing;
       $('toggle-breath').classList.toggle('on', S.breathing);
@@ -682,6 +864,7 @@ const solarPlane = new THREE.Group();
     function toggleZen() {
       S.zen = !S.zen;
       document.body.classList.toggle('zen-mode', S.zen);
+      syncInspectionCard();
       if (S.zen) {
         zenPreviousSpeed = S.speed;
         setSpeed(0.35);
@@ -691,11 +874,20 @@ const solarPlane = new THREE.Group();
       }
     }
     function triggerPulse() { S.pulse = true; S.pulseR = 0.25; S.pulseI = 1.0; pulseShell.visible = true; audio.playChime(S.theme); showToast('✦ Resonance Pulse'); }
+    function triggerSyzygyCascade() {
+      audio.playSyzygyChord(S.theme);
+      syzygyWaveRadius = 0.45;
+      syzygyWaveIntensity = 1;
+      syzygyWave.visible = true;
+      syzygyWaveMat.uniforms.uC.value.copy(S.orb).lerp(GOLD, 0.42);
+      showToast('Syzygy: Harmonic Alignment');
+    }
     function setSpeed(v) { S.speed = THREE.MathUtils.clamp(v, 0, 2.5); $('speed-slider').value = S.speed.toFixed(2); $('speed-val').textContent = `${S.speed.toFixed(2)}x`; }
 
     $('collapse-btn').onclick = e => { const c = $('ui').classList.toggle('collapsed'); e.target.textContent = c ? '+' : '−'; };
     $('btn-zen').onclick = toggleZen;
     $('zen-exit').onclick = toggleZen;
+    $('return-system').onclick = returnToSystem;
     $('toggle-breath').onclick = toggleBreathing;
     $('toggle-breath').addEventListener('keydown', e => {
       if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); toggleBreathing(); }
@@ -712,8 +904,32 @@ const solarPlane = new THREE.Group();
       if (S.cam === 'core') { camera.position.set(0, 1, 4.1); controls.target.set(0, 0, 0); }
       else if (S.cam === 'free') { camera.position.set(0, 3.4, 11.2); controls.target.set(0, 0, 0); }
     });
+    let pointerDown = null;
+    renderer.domElement.addEventListener('pointerdown', e => {
+      pointerDown = e.button === 0 ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
+    });
+    renderer.domElement.addEventListener('pointerup', e => {
+      if (!pointerDown || pointerDown.id !== e.pointerId) return;
+      const moved = Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y);
+      pointerDown = null;
+      if (moved > 6) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      planetPointer.set(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      scene.updateMatrixWorld(true);
+      camera.updateMatrixWorld(true);
+      planetRaycaster.setFromCamera(planetPointer, camera);
+      const hits = planetRaycaster.intersectObjects(planetMeshes, false);
+      if (hits.length) inspectPlanet(hits[0].object.userData.planet);
+      else returnToSystem();
+    });
+    renderer.domElement.addEventListener('pointercancel', () => { pointerDown = null; });
     window.addEventListener('keydown', e => {
-      if (e.code === 'KeyZ' && e.target.tagName !== 'INPUT' && !e.target.isContentEditable && !e.repeat) {
+      if (e.code === 'Escape' && focusedPlanet) {
+        e.preventDefault(); returnToSystem();
+      } else if (e.code === 'KeyZ' && e.target.tagName !== 'INPUT' && !e.target.isContentEditable && !e.repeat) {
         e.preventDefault(); toggleZen();
       } else if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.id !== 'toggle-breath') {
         e.preventDefault(); triggerPulse();
@@ -738,8 +954,16 @@ const solarPlane = new THREE.Group();
       try {
         const sess = await navigator.xr.requestSession(mode, { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
         S.xrSession = sess; S.inXR = true;
+        syncInspectionCard();
         sess.addEventListener('end', () => {
           S.xrSession = null; S.inXR = false;
+          focusedPlanet = null; focusReturning = false;
+          if (solarPlaneFocusSaved) {
+            solarPlane.position.copy(solarPlaneReturnPosition);
+            solarPlane.scale.setScalar(solarPlaneReturnScale);
+            solarPlaneFocusSaved = false;
+          }
+          syncInspectionCard();
           renderer.setClearColor(0x03050c, 1); space.visible = true;
           astro.position.set(0, 0, 0); astro.scale.setScalar(1); toast.visible = false; controls.enabled = true;
         });
@@ -761,6 +985,18 @@ const solarPlane = new THREE.Group();
       const h = ctrl.userData.src?.gamepad?.hapticActuators?.[0];
       if (h) try { h.pulse(str, ms); } catch (_) {}
     }
+    const controllerRayOrigin = new THREE.Vector3();
+    const controllerRayDirection = new THREE.Vector3();
+    function planetUnderControllerRay(controller) {
+      if (!space.visible) return null;
+      scene.updateMatrixWorld(true);
+      controllerRayOrigin.setFromMatrixPosition(controller.matrixWorld);
+      controllerRayDirection.set(0, 0, -1).transformDirection(controller.matrixWorld);
+      planetRaycaster.set(controllerRayOrigin, controllerRayDirection);
+      const hits = planetRaycaster.intersectObjects(planetMeshes, false);
+      return hits.length ? hits[0].object.userData.planet : null;
+    }
+
     for (let i = 0; i < 2; i++) {
       const c = renderer.xr.getController(i);
       const tip = new THREE.Mesh(new THREE.SphereGeometry(0.015, 12, 12), new THREE.MeshBasicMaterial({ color: 0xa8e8ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
@@ -768,7 +1004,12 @@ const solarPlane = new THREE.Group();
       c.add(tip, ray); c.visible = false; scene.add(c);
       c.addEventListener('connected', e => { c.userData.src = e.data; c.visible = true; });
       c.addEventListener('disconnected', () => { c.userData.src = null; c.visible = false; });
-      c.addEventListener('selectstart', () => { triggerPulse(); haptic(c, 0.72, 95); });
+      c.addEventListener('selectstart', () => {
+        const planet = planetUnderControllerRay(c);
+        if (planet) inspectPlanet(planet);
+        else returnToSystem();
+        triggerPulse(); haptic(c, 0.72, 95);
+      });
       c.addEventListener('squeezestart', () => { togglePearl(); haptic(c, 0.35, 55); });
     }
 
@@ -812,6 +1053,51 @@ const solarPlane = new THREE.Group();
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
+    function updateInspectionMotion(dt) {
+      const ease = 1 - Math.exp(-dt * 2.4);
+      if (focusedPlanet && S.inXR) {
+        const viewCamera = renderer.xr.getCamera(camera);
+        viewCamera.getWorldPosition(focusViewerPosition);
+        viewCamera.getWorldDirection(focusViewerDirection);
+        focusDesiredWorld.copy(focusViewerPosition).addScaledVector(focusViewerDirection, 2.6);
+        space.updateMatrixWorld(true);
+        focusDesiredLocal.copy(focusDesiredWorld);
+        space.worldToLocal(focusDesiredLocal);
+        focusSolarOffset.copy(focusedPlanet.grp.position).multiplyScalar(0.32).applyEuler(solarPlane.rotation);
+        focusSolarPosition.copy(focusDesiredLocal).sub(focusSolarOffset);
+        solarPlane.position.lerp(focusSolarPosition, ease);
+        solarPlane.scale.setScalar(THREE.MathUtils.lerp(solarPlane.scale.x, 0.32, ease));
+      } else if (focusedPlanet) {
+        focusedPlanet.grp.getWorldPosition(focusWorldPosition);
+        focusCameraPosition.copy(focusWorldPosition).addScaledVector(focusDirection, focusDistance);
+        camera.position.lerp(focusCameraPosition, ease);
+        controls.target.lerp(focusWorldPosition, ease);
+        camera.lookAt(controls.target);
+      } else if (focusReturning && S.inXR) {
+        solarPlane.position.lerp(solarPlaneReturnPosition, ease);
+        solarPlane.scale.setScalar(THREE.MathUtils.lerp(solarPlane.scale.x, solarPlaneReturnScale, ease));
+        if (solarPlane.position.distanceToSquared(solarPlaneReturnPosition) < 0.0004 &&
+            Math.abs(solarPlane.scale.x - solarPlaneReturnScale) < 0.002) {
+          solarPlane.position.copy(solarPlaneReturnPosition);
+          solarPlane.scale.setScalar(solarPlaneReturnScale);
+          solarPlaneFocusSaved = false;
+          focusReturning = false;
+        }
+      } else if (focusReturning) {
+        camera.position.lerp(focusReturnPosition, ease);
+        controls.target.lerp(focusReturnTarget, ease);
+        camera.lookAt(controls.target);
+        if (camera.position.distanceToSquared(focusReturnPosition) < 0.0025 &&
+            controls.target.distanceToSquared(focusReturnTarget) < 0.0025) {
+          camera.position.copy(focusReturnPosition);
+          controls.target.copy(focusReturnTarget);
+          controls.enabled = true;
+          solarPlaneFocusSaved = false;
+          focusReturning = false;
+        }
+      }
+    }
+
     renderer.setAnimationLoop(() => {
       const dt = Math.min(clock.getDelta(), 0.05);
       simT += dt * Math.max(0.05, S.speed);
@@ -842,6 +1128,14 @@ const solarPlane = new THREE.Group();
         pulseMat.uniforms.uC.value.copy(S.cA); pulseMat.uniforms.uO.value = S.pulseI * 0.35;
         if (S.pulseR > 6.4) { S.pulse = false; S.pulseI = 0; pulseShell.visible = false; }
       }
+      if (syzygyWaveIntensity > 0) {
+        syzygyWaveRadius += dt * 2.4;
+        syzygyWaveIntensity = Math.max(0, 1 - syzygyWaveRadius / 6.5);
+        syzygyWave.scale.setScalar(syzygyWaveRadius);
+        syzygyWaveMat.uniforms.uC.value.copy(S.orb).lerp(GOLD, 0.42);
+        syzygyWaveMat.uniforms.uO.value = syzygyWaveIntensity * 0.36;
+        if (syzygyWaveIntensity === 0) syzygyWave.visible = false;
+      }
 
       const cp = S.pulse ? Math.max(0, 1 - S.pulseR / 1.8) : 0;
       heartMat.uniforms.uA.value.copy(S.cA); heartMat.uniforms.uB.value.copy(S.cB); heartMat.uniforms.uP.value = cp;
@@ -854,8 +1148,28 @@ const solarPlane = new THREE.Group();
       asteroidBelt.material.uniforms.uTime.value = el;
       asteroidBelt.material.uniforms.uColor.value.copy(S.orb);
 
+      for (const p of planets) p.ang += dt * p.os * S.speed;
+      if (S.syzygy && !syzygyTriggered) {
+        let totalSpeed = 0;
+        for (const p of planets) totalSpeed += p.os;
+        const averageSpeed = totalSpeed / planets.length;
+        syzygyTarget += dt * averageSpeed * S.speed;
+        const attraction = Math.min(1, dt * 2.8);
+        for (const p of planets) {
+          const delta = Math.atan2(Math.sin(syzygyTarget - p.ang), Math.cos(syzygyTarget - p.ang));
+          p.ang += delta * attraction;
+        }
+        let maxOffset = 0;
+        for (const p of planets) {
+          const delta = Math.atan2(Math.sin(syzygyTarget - p.ang), Math.cos(syzygyTarget - p.ang));
+          maxOffset = Math.max(maxOffset, Math.abs(delta));
+        }
+        if (maxOffset < 0.08) {
+          syzygyTriggered = true;
+          triggerSyzygyCascade();
+        }
+      }
       for (const p of planets) {
-        p.ang += dt * p.os * S.speed;
         p.grp.position.set(
           Math.cos(p.ang) * p.or,
           0,
@@ -938,12 +1252,15 @@ const solarPlane = new THREE.Group();
         for (const g of galaxies) g.mesh.rotation.y += dt * g.spinSpeed;
       }
 
+      updateInspectionMotion(dt);
       if (S.inXR) {
         pollXR(dt);
         if (toastT > 0) {
           toastT -= dt; tmat.opacity = Math.min(1, toastT * 1.4); toast.lookAt(camera.position);
           if (toastT <= 0) toast.visible = false;
         }
+      } else if (focusedPlanet || focusReturning) {
+        camera.lookAt(controls.target);
       } else if (S.cam === 'cinematic') {
         const a = el * 0.14;
         camera.position.lerp(new THREE.Vector3(Math.sin(a)*11.4, 2.6 + Math.sin(el*0.22)*1.4, Math.cos(a)*11.4), dt * 1.2);
