@@ -38,6 +38,10 @@
     .glist { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; line-height: 1.35; }
     .glist b { color: #dff4ff; }
     #hint { position: fixed; bottom: 14px; left: 16px; padding: 7px 12px; border-radius: 99px; background: rgba(8,12,24,0.55); border: 1px solid rgba(180,215,255,0.15); font-size: 11px; color: var(--mut); pointer-events: none; }
+    #zen-exit { display: none; position: fixed; top: 16px; right: 16px; z-index: 30; padding: 8px 12px; border: 1px solid rgba(180,215,255,0.18); border-radius: 10px; background: rgba(8,12,24,0.35); color: var(--txt); font-size: 12px; opacity: 0.38; cursor: pointer; transition: opacity 0.2s; }
+    #zen-exit:hover, #zen-exit:focus-visible { opacity: 0.9; }
+    body.zen-mode #ui, body.zen-mode #hint { display: none; }
+    body.zen-mode #zen-exit { display: block; }
   </style>
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
@@ -79,10 +83,12 @@
       </div>
 
       <button id="btn-pulse" class="pbtn">✦ Resonance Pulse + Chimes (Space)</button>
+      <button id="btn-zen" class="pbtn">Zen Mode (Z)</button>
 
       <div style="display:flex;flex-direction:column;gap:6px;">
         <div id="toggle-pearl" class="trow"><span>Pearl-White Luminescence</span><div class="sw-track"></div></div>
         <div id="toggle-syzygy" class="trow"><span>Harmonic Alignment (Syzygy)</span><div class="sw-track"></div></div>
+        <div id="toggle-breath" class="trow" role="button" tabindex="0" aria-pressed="false"><span>Breathing Energy Core (4s in / 6s out)</span><div class="sw-track"></div></div>
       </div>
 
       <div>
@@ -111,6 +117,7 @@
     </div>
   </div>
   <div id="hint">Drag to Orbit • Scroll to Zoom • Space for Resonance Pulse</div>
+  <button id="zen-exit" type="button">Exit Zen (Z)</button>
 
   <script type="module">
     import * as THREE from 'three';
@@ -245,7 +252,7 @@
     const PEARL = new THREE.Color('#eef7ff');
 
     const S = {
-      theme: 0, pearl: false, syzygy: false, speed: 1.0, cam: 'cinematic',
+      theme: 0, pearl: false, syzygy: false, breathing: false, zen: false, speed: 1.0, cam: 'cinematic',
       cA: THEMES[0].cA.clone(), cB: THEMES[0].cB.clone(), rA: THEMES[0].rA.clone(), rB: THEMES[0].rB.clone(), orb: THEMES[0].orb.clone(), curPearl: 0,
       pulse: false, pulseR: 0, pulseI: 0,
       inXR: false, xrSession: null, xrScale: 0.30, xrPos: new THREE.Vector3(0, 1.45, -2.5), prevBtns: new Map()
@@ -283,12 +290,12 @@
       g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
       g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
       const m = new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: 0 } },
+        uniforms: { uTime: { value: 0 }, uOpacity: { value: 1 } },
         vertexShader: `attribute float aSize,aPhase; uniform float uTime; varying float vA;
           void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv;
           vA=.55+.45*sin(uTime*1.4+aPhase); gl_PointSize=clamp(aSize*(120./max(1.,-mv.z)),1.,4.5); }`,
-        fragmentShader: `varying float vA; void main(){ float d=length(gl_PointCoord-.5); if(d>.5)discard;
-          gl_FragColor=vec4(.8,.91,1.,pow(1.-d*2.,2.4)*vA*.8); }`,
+        fragmentShader: `uniform float uOpacity; varying float vA; void main(){ float d=length(gl_PointCoord-.5); if(d>.5)discard;
+          gl_FragColor=vec4(.8,.91,1.,pow(1.-d*2.,2.4)*vA*.8*uOpacity); }`,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
       });
       space.add(new THREE.Points(g, m));
@@ -518,26 +525,26 @@ const solarPlane = new THREE.Group();
     astro.add(coreGrp);
 
     const heartMat = new THREE.ShaderMaterial({
-      uniforms: { uA: { value: S.cA.clone() }, uB: { value: S.cB.clone() }, uP: { value: 0 } },
+      uniforms: { uA: { value: S.cA.clone() }, uB: { value: S.cB.clone() }, uP: { value: 0 }, uBreath: { value: 0 } },
       vertexShader: `varying vec3 vN,vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
-      fragmentShader: `uniform vec3 uA,uB; uniform float uP; varying vec3 vN,vV; void main(){
+      fragmentShader: `uniform vec3 uA,uB; uniform float uP,uBreath; varying vec3 vN,vV; void main(){
         float d=clamp(dot(normalize(vN),normalize(vV)),0.,1.);
         vec3 col=mix(mix(uB,uA,pow(d,1.2)),vec3(1.),pow(d,3.2)*.75)+vec3(.35,.45,.6)*uP;
-        gl_FragColor=vec4(col,.75); }`,
+        gl_FragColor=vec4(col*(1.+uBreath*.16),.75); }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
     });
     coreGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 48, 48), heartMat));
 
     const plasmaMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uA: { value: S.cA.clone() }, uB: { value: S.cB.clone() }, uP: { value: 0 }, uPearl: { value: 0 } },
+      uniforms: { uTime: { value: 0 }, uA: { value: S.cA.clone() }, uB: { value: S.cB.clone() }, uP: { value: 0 }, uPearl: { value: 0 }, uBreath: { value: 0 } },
       vertexShader: `uniform float uTime,uP; varying vec3 vN,vV; varying float vW; void main(){
         float w1=sin(position.x*5.+uTime*2.1)*cos(position.y*5.-uTime*1.7), w2=sin(position.z*6.+uTime*1.5);
         vW=w1*.5+.5; vec3 p=position+normal*(w1*.045+w2*.025)*(1.+uP*1.4);
         vec4 mv=modelViewMatrix*vec4(p,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
-      fragmentShader: `uniform vec3 uA,uB; uniform float uP,uPearl; varying vec3 vN,vV; varying float vW; void main(){
+      fragmentShader: `uniform vec3 uA,uB; uniform float uP,uPearl,uBreath; varying vec3 vN,vV; varying float vW; void main(){
         float fr=pow(1.-clamp(dot(normalize(vN),normalize(vV)),0.,1.),2.4);
         vec3 b=mix(mix(uB,uA,vW),vec3(.95,.98,1.),uPearl*.6);
-        gl_FragColor=vec4(b*(.55+fr*1.1)+vec3(.5,.7,.9)*uP*.6, clamp(.1+fr*.55+uP*.2,0.,.72)); }`,
+        gl_FragColor=vec4((b*(.55+fr*1.1)+vec3(.5,.7,.9)*uP*.6)*(1.+uBreath*.2), clamp((.1+fr*.55+uP*.2)*(1.+uBreath*.12),0.,.82)); }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
     });
     coreGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.86, 64, 64), plasmaMat));
@@ -554,14 +561,14 @@ const solarPlane = new THREE.Group();
       g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
       g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
       const m = new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: 0 }, uC: { value: S.orb.clone() }, uP: { value: 0 }, uSF: { value: 1 }, uMax: { value: 18 } },
+        uniforms: { uTime: { value: 0 }, uC: { value: S.orb.clone() }, uP: { value: 0 }, uBreath: { value: 0 }, uSF: { value: 1 }, uMax: { value: 18 } },
         vertexShader: `attribute float aPhase,aSize; uniform float uTime,uP,uSF,uMax; varying float vG;
           void main(){ vec3 p=position*(1.+sin(uTime*1.1+aPhase)*.07+uP*.14);
           vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv;
           vG=.55+.45*sin(uTime*2.+aPhase*2.); gl_PointSize=clamp(aSize*uSF*(85./max(.5,-mv.z)),1.5,uMax); }`,
-        fragmentShader: `uniform vec3 uC; uniform float uP; varying float vG; void main(){
+        fragmentShader: `uniform vec3 uC; uniform float uP,uBreath; varying float vG; void main(){
           float d=length(gl_PointCoord-.5); if(d>.5)discard; float c=pow(1.-d*2.,3.2);
-          gl_FragColor=vec4(mix(uC,vec3(1.),c*.45+uP*.3),c*vG*.62); }`,
+          gl_FragColor=vec4(mix(uC,vec3(1.),c*.45+uP*.3),c*vG*(.62+uBreath*.2)); }`,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
       });
       coreGrp.add(new THREE.Points(g, m));
@@ -665,10 +672,34 @@ const solarPlane = new THREE.Group();
     function setTheme(i) { S.theme = (i + THEMES.length) % THEMES.length; themeBtns.forEach(b => b.classList.toggle('active', +b.dataset.theme === S.theme)); showToast(`Theme: ${THEMES[S.theme].name}`); }
     function togglePearl() { S.pearl = !S.pearl; $('toggle-pearl').classList.toggle('on', S.pearl); showToast(`Pearl-White: ${S.pearl ? 'ON' : 'OFF'}`); }
     function toggleSyzygy() { S.syzygy = !S.syzygy; $('toggle-syzygy').classList.toggle('on', S.syzygy); showToast(S.syzygy ? 'Alignment: Syzygy' : 'Alignment: Free Orbit'); }
+    function toggleBreathing() {
+      S.breathing = !S.breathing;
+      $('toggle-breath').classList.toggle('on', S.breathing);
+      $('toggle-breath').setAttribute('aria-pressed', String(S.breathing));
+      breathElapsed = 0;
+    }
+    let zenPreviousSpeed = null;
+    function toggleZen() {
+      S.zen = !S.zen;
+      document.body.classList.toggle('zen-mode', S.zen);
+      if (S.zen) {
+        zenPreviousSpeed = S.speed;
+        setSpeed(0.35);
+      } else {
+        setSpeed(zenPreviousSpeed === null ? 1 : zenPreviousSpeed);
+        zenPreviousSpeed = null;
+      }
+    }
     function triggerPulse() { S.pulse = true; S.pulseR = 0.25; S.pulseI = 1.0; pulseShell.visible = true; audio.playChime(S.theme); showToast('✦ Resonance Pulse'); }
     function setSpeed(v) { S.speed = THREE.MathUtils.clamp(v, 0, 2.5); $('speed-slider').value = S.speed.toFixed(2); $('speed-val').textContent = `${S.speed.toFixed(2)}x`; }
 
     $('collapse-btn').onclick = e => { const c = $('ui').classList.toggle('collapsed'); e.target.textContent = c ? '+' : '−'; };
+    $('btn-zen').onclick = toggleZen;
+    $('zen-exit').onclick = toggleZen;
+    $('toggle-breath').onclick = toggleBreathing;
+    $('toggle-breath').addEventListener('keydown', e => {
+      if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); toggleBreathing(); }
+    });
     $('toggle-audio').onclick = () => setAudio(!audio.playing);
     $('vol-slider').oninput = e => { const v = +e.target.value; audio.setVolume(v); $('vol-val').textContent = `${Math.round(v*100)}%`; };
     themeBtns.forEach(b => b.onclick = () => setTheme(+b.dataset.theme));
@@ -681,7 +712,13 @@ const solarPlane = new THREE.Group();
       if (S.cam === 'core') { camera.position.set(0, 1, 4.1); controls.target.set(0, 0, 0); }
       else if (S.cam === 'free') { camera.position.set(0, 3.4, 11.2); controls.target.set(0, 0, 0); }
     });
-    window.addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); triggerPulse(); } });
+    window.addEventListener('keydown', e => {
+      if (e.code === 'KeyZ' && e.target.tagName !== 'INPUT' && !e.target.isContentEditable && !e.repeat) {
+        e.preventDefault(); toggleZen();
+      } else if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.id !== 'toggle-breath') {
+        e.preventDefault(); triggerPulse();
+      }
+    });
 
     // === 8. WebXR VR + Mixed Reality Passthrough ===
     const btnVR = $('btn-vr'), btnAR = $('btn-ar'), xrStat = $('xr-status');
@@ -760,7 +797,7 @@ const solarPlane = new THREE.Group();
 
     // === 10. Animation Loop ===
     const clock = new THREE.Clock();
-    let simT = 0;
+    let simT = 0, breathElapsed = 0, breathLevel = 0;
     function cometPoint(t, target, offset) {
       const u = 1 - t;
       const x = u * u * u * -48 + 3 * u * u * t * -22 + 3 * u * t * t * 22 + t * t * t * 48;
@@ -779,6 +816,20 @@ const solarPlane = new THREE.Group();
       const dt = Math.min(clock.getDelta(), 0.05);
       simT += dt * Math.max(0.05, S.speed);
       const el = clock.elapsedTime;
+      if (S.breathing) {
+        breathElapsed = (breathElapsed + dt) % 10;
+        const phase = breathElapsed < 4
+          ? THREE.MathUtils.smoothstep(breathElapsed, 0, 4)
+          : 1 - THREE.MathUtils.smoothstep(breathElapsed - 4, 0, 6);
+        breathLevel = phase;
+      } else {
+        breathElapsed = 0;
+        breathLevel = THREE.MathUtils.lerp(breathLevel, 0, Math.min(1, dt * 1.5));
+      }
+      coreGrp.scale.setScalar(1 + breathLevel * 0.12);
+      starMat.uniforms.uOpacity.value = THREE.MathUtils.lerp(
+        starMat.uniforms.uOpacity.value, S.zen ? 0.36 : 1, Math.min(1, dt * 2)
+      );
 
       const th = THEMES[S.theme], la = Math.min(1, dt * 3.2);
       S.cA.lerp(th.cA, la); S.cB.lerp(th.cB, la); S.rA.lerp(th.rA, la); S.rB.lerp(th.rB, la);
@@ -794,7 +845,10 @@ const solarPlane = new THREE.Group();
 
       const cp = S.pulse ? Math.max(0, 1 - S.pulseR / 1.8) : 0;
       heartMat.uniforms.uA.value.copy(S.cA); heartMat.uniforms.uB.value.copy(S.cB); heartMat.uniforms.uP.value = cp;
+      heartMat.uniforms.uBreath.value = breathLevel;
       plasmaMat.uniforms.uTime.value = simT; plasmaMat.uniforms.uA.value.copy(S.cA); plasmaMat.uniforms.uB.value.copy(S.cB); plasmaMat.uniforms.uP.value = cp; plasmaMat.uniforms.uPearl.value = S.curPearl;
+      plasmaMat.uniforms.uBreath.value = breathLevel;
+      coreHaloMat.uniforms.uBreath.value = breathLevel;
 
       const sf = S.inXR ? S.xrScale * 0.55 : 0.9, maxP = S.inXR ? 11.0 : 18.0;
       asteroidBelt.material.uniforms.uTime.value = el;
