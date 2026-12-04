@@ -142,6 +142,7 @@
           <div><b>A / X:</b> Cycle Themes • <b>B / Y:</b> Syzygy</div>
           <div><b>Left Stick:</b> Move • <b>Right Stick:</b> Scale &amp; Speed</div>
           <div><b>AR:</b> Left Stick height • Right Stick scale • Left Stick click recenters</div>
+          <div><b>Hand Tracking:</b> Pinch to rotate • Two-hand pinch to scale • Tap core to pulse</div>
         </div>
       </details>
     </div>
@@ -163,6 +164,7 @@
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
 
     // === 1. Smooth Meditation Audio (Ethereal Wash + 7.5Hz Binaural + Soft Bowls) ===
     class MeditationAudio {
@@ -400,6 +402,7 @@
     ];
     const PEARL = new THREE.Color('#eef7ff');
 
+    const XR_SCALE_MIN = 0.10, XR_SCALE_MAX = 0.65;
     const S = {
       theme: 0, pearl: false, syzygy: false, breathing: false, zen: false, planetHum: false, speed: 1.0, cam: 'cinematic',
       cA: THEMES[0].cA.clone(), cB: THEMES[0].cB.clone(), rA: THEMES[0].rA.clone(), rB: THEMES[0].rB.clone(), orb: THEMES[0].orb.clone(), curPearl: 0,
@@ -947,7 +950,7 @@ const solarPlane = new THREE.Group();
 
     function setAudio(on) { on ? audio.start() : audio.stop(); $('toggle-audio').classList.toggle('on', on); }
     function setARScale(value) {
-      S.arScale = THREE.MathUtils.clamp(value, 0.10, 0.65);
+      S.arScale = THREE.MathUtils.clamp(value, XR_SCALE_MIN, XR_SCALE_MAX);
       $('ar-scale').value = S.arScale.toFixed(2);
       $('ar-scale-value').textContent = `${S.arScale.toFixed(2)}x`;
       if (S.inAR) {
@@ -1131,7 +1134,9 @@ const solarPlane = new THREE.Group();
           document.body.classList.remove('ar-mode');
           $('ar-recenter').disabled = true;
           renderer.setClearColor(0x03050c, 1); space.visible = true;
-          astro.position.set(0, 0, 0); astro.scale.setScalar(1); toast.visible = false; controls.enabled = true;
+          astro.position.set(0, 0, 0); astro.scale.setScalar(1); astro.rotation.set(0, 0, 0);
+          handGesture.mode = 'none'; handGesture.activeHand = null; handGesture.pulseCooldown = 0;
+          toast.visible = false; controls.enabled = true;
         });
         await renderer.xr.setSession(sess);
         controls.enabled = false;
@@ -1175,15 +1180,145 @@ const solarPlane = new THREE.Group();
       const tip = new THREE.Mesh(new THREE.SphereGeometry(0.015, 12, 12), new THREE.MeshBasicMaterial({ color: 0xa8e8ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
       const ray = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -0.35)]), new THREE.LineBasicMaterial({ color: 0x80d4ff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending }));
       c.add(tip, ray); c.visible = false; scene.add(c);
-      c.addEventListener('connected', e => { c.userData.src = e.data; c.visible = true; });
+      c.addEventListener('connected', e => { c.userData.src = e.data; c.visible = !e.data.hand; });
       c.addEventListener('disconnected', () => { c.userData.src = null; c.visible = false; });
       c.addEventListener('selectstart', () => {
+        if (c.userData.src?.hand) return;
         const planet = planetUnderControllerRay(c);
         if (planet) inspectPlanet(planet);
         else returnToSystem();
         triggerPulse(); haptic(c, 0.72, 95);
       });
-      c.addEventListener('squeezestart', () => { togglePearl(); haptic(c, 0.35, 55); });
+      c.addEventListener('squeezestart', () => {
+        if (c.userData.src?.hand) return;
+        togglePearl(); haptic(c, 0.35, 55);
+      });
+    }
+
+    const xrHands = [];
+    const handJointMaterial = new THREE.MeshBasicMaterial({
+      color: S.orb.clone(), transparent: true, opacity: 0.5,
+      depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    const handModelFactory = new XRHandModelFactory();
+    for (let i = 0; i < 2; i++) {
+      const hand = renderer.xr.getHand(i);
+      const handModel = handModelFactory.createHandModel(hand, 'spheres');
+      hand.add(handModel);
+      scene.add(hand);
+      hand.addEventListener('connected', () => {
+        const handMesh = handModel.motionController?.handMesh;
+        if (handMesh) {
+          handMesh.material = handJointMaterial;
+          handMesh.castShadow = false;
+          handMesh.receiveShadow = false;
+        }
+      });
+      hand.addEventListener('disconnected', () => { hand.userData.previousCoreDistance = null; });
+      xrHands.push(hand);
+    }
+
+    const handGesture = {
+      mode: 'none', activeHand: null, startDistance: 0, startScale: 0,
+      lastPoint: new THREE.Vector3(), targetRotationX: 0, targetRotationY: 0, pulseCooldown: 0
+    };
+    const pinchCenters = [new THREE.Vector3(), new THREE.Vector3()];
+    const handTipPosition = new THREE.Vector3();
+    const coreWorldPosition = new THREE.Vector3();
+    const handDragDelta = new THREE.Vector3();
+    const handCameraRight = new THREE.Vector3();
+    const handCameraUp = new THREE.Vector3();
+    const handCameraQuaternion = new THREE.Quaternion();
+    function getPinchCenter(hand, target) {
+      const thumb = hand.joints?.['thumb-tip'], index = hand.joints?.['index-finger-tip'];
+      if (!thumb?.visible || !index?.visible) return false;
+      thumb.getWorldPosition(target);
+      handTipPosition.copy(target);
+      index.getWorldPosition(target);
+      target.add(handTipPosition).multiplyScalar(0.5);
+      return true;
+    }
+    function applyHandScale(value) {
+      const scale = THREE.MathUtils.clamp(value, XR_SCALE_MIN, XR_SCALE_MAX);
+      if (S.inAR) setARScale(scale);
+      else {
+        S.xrScale = scale;
+        astro.scale.setScalar(scale);
+      }
+    }
+    function updateHandGestures(dt) {
+      handGesture.pulseCooldown = Math.max(0, handGesture.pulseCooldown - dt);
+      coreGrp.getWorldPosition(coreWorldPosition);
+      let pinchCount = 0;
+      for (const hand of xrHands) {
+        const slot = pinchCount;
+        if (!hand.visible || !hand.inputState?.pinching || !getPinchCenter(hand, pinchCenters[slot])) continue;
+        pinchCount++;
+      }
+
+      if (pinchCount >= 2) {
+        const distance = pinchCenters[0].distanceTo(pinchCenters[1]);
+        if (handGesture.mode !== 'scale') {
+          handGesture.mode = 'scale';
+          handGesture.startDistance = Math.max(distance, 0.05);
+          handGesture.startScale = S.xrScale;
+        } else {
+          const targetScale = THREE.MathUtils.clamp(
+            handGesture.startScale * distance / handGesture.startDistance,
+            XR_SCALE_MIN, XR_SCALE_MAX
+          );
+          const currentScale = S.inAR ? S.arScale : S.xrScale;
+          applyHandScale(currentScale + (targetScale - currentScale) * (1 - Math.exp(-dt * 14)));
+        }
+      } else if (pinchCount === 1) {
+        const hand = xrHands.find(candidate => candidate.visible && candidate.inputState?.pinching &&
+          getPinchCenter(candidate, pinchCenters[0]));
+        if (hand) {
+          if (handGesture.mode !== 'rotate' || handGesture.activeHand !== hand) {
+            handGesture.mode = 'rotate';
+            handGesture.activeHand = hand;
+            handGesture.lastPoint.copy(pinchCenters[0]);
+            handGesture.targetRotationX = astro.rotation.x;
+            handGesture.targetRotationY = astro.rotation.y;
+          } else {
+            renderer.xr.getCamera(camera).getWorldQuaternion(handCameraQuaternion);
+            handCameraRight.set(1, 0, 0).applyQuaternion(handCameraQuaternion);
+            handCameraUp.set(0, 1, 0).applyQuaternion(handCameraQuaternion);
+            handDragDelta.subVectors(pinchCenters[0], handGesture.lastPoint);
+            handGesture.targetRotationY += handDragDelta.dot(handCameraRight) * 2.8;
+            handGesture.targetRotationX = THREE.MathUtils.clamp(
+              handGesture.targetRotationX - handDragDelta.dot(handCameraUp) * 2.8, -0.75, 0.75
+            );
+            const rotationEase = 1 - Math.exp(-dt * 20);
+            astro.rotation.x += (handGesture.targetRotationX - astro.rotation.x) * rotationEase;
+            astro.rotation.y += (handGesture.targetRotationY - astro.rotation.y) * rotationEase;
+            handGesture.lastPoint.copy(pinchCenters[0]);
+          }
+        }
+      } else {
+        handGesture.mode = 'none';
+        handGesture.activeHand = null;
+      }
+
+      for (const hand of xrHands) {
+        const indexTip = hand.joints?.['index-finger-tip'];
+        if (!hand.visible || !indexTip?.visible) {
+          hand.userData.previousCoreDistance = null;
+          continue;
+        }
+        indexTip.getWorldPosition(handTipPosition);
+        const distance = handTipPosition.distanceTo(coreWorldPosition);
+        const previous = hand.userData.previousCoreDistance;
+        const tapRadius = Math.max(0.08, astro.scale.x * 0.86);
+        if (!hand.inputState?.pinching && previous !== null && previous !== undefined &&
+            previous > tapRadius + 0.07 && distance < tapRadius &&
+            (previous - distance) / Math.max(dt, 0.001) > 0.45 &&
+            handGesture.pulseCooldown === 0) {
+          triggerPulse();
+          handGesture.pulseCooldown = 0.9;
+        }
+        hand.userData.previousCoreDistance = distance;
+      }
     }
 
     function pollXR(dt) {
@@ -1210,7 +1345,7 @@ const solarPlane = new THREE.Group();
         } else if (src.handedness === 'right') {
           if (Math.abs(y) > 0.16) {
             if (S.inAR) setARScale(S.arScale - y * dt * 0.24);
-            else { S.xrScale = THREE.MathUtils.clamp(S.xrScale - y * dt * 0.24, 0.1, 0.65); astro.scale.setScalar(S.xrScale); }
+            else { S.xrScale = THREE.MathUtils.clamp(S.xrScale - y * dt * 0.24, XR_SCALE_MIN, XR_SCALE_MAX); astro.scale.setScalar(S.xrScale); }
           }
           if (Math.abs(x) > 0.16) setSpeed(S.speed + x * dt * 1.1);
         }
@@ -1436,6 +1571,8 @@ const solarPlane = new THREE.Group();
       updateInspectionMotion(dt);
       if (S.inXR) {
         pollXR(dt);
+        updateHandGestures(dt);
+        handJointMaterial.color.copy(S.orb);
         if (toastT > 0) {
           toastT -= dt; tmat.opacity = Math.min(1, toastT * 1.4); toast.lookAt(camera.position);
           if (toastT <= 0) toast.visible = false;
