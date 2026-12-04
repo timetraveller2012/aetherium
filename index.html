@@ -331,7 +331,7 @@
     addGalaxy([6, 22, 32], [1.1, 0.2, 0.2], 14, 3, 0.35, '#ffd4ec', '#ff66a8', 0.024);
 
 const solarPlane = new THREE.Group();
-    solarPlane.rotation.set(0.10, 0, 0.06); // Unified ecliptic plane
+    solarPlane.rotation.set(0.10, 0, 0.06); // One shared, subtly inclined ecliptic plane
     space.add(solarPlane);
 
     const planets = [];
@@ -344,7 +344,7 @@ const solarPlane = new THREE.Group();
       }
       const orbitLine = new THREE.LineLoop(
         new THREE.BufferGeometry().setFromPoints(pts),
-        new THREE.LineBasicMaterial({ color: o.rim, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false })
+        new THREE.LineBasicMaterial({ color: o.rim, transparent: true, opacity: 0.32, depthTest: false, blending: THREE.AdditiveBlending, depthWrite: false })
       );
       solarPlane.add(orbitLine);
 
@@ -669,36 +669,42 @@ const solarPlane = new THREE.Group();
       plasmaMat.uniforms.uTime.value = simT; plasmaMat.uniforms.uA.value.copy(S.cA); plasmaMat.uniforms.uB.value.copy(S.cB); plasmaMat.uniforms.uP.value = cp; plasmaMat.uniforms.uPearl.value = S.curPearl;
 
       const sf = S.inXR ? S.xrScale * 0.55 : 0.9, maxP = S.inXR ? 11.0 : 18.0;
-     for (const p of planets) {
-          p.ang += dt * p.os * S.speed;
-          p.grp.position.set(Math.cos(p.ang) * p.or, 0, Math.sin(p.ang) * p.or);
-          p.sphere.rotation.y += dt * p.spin;
-          p.mat.uniforms.uTime.value = el;
-        }
-          r.grp.rotation.x = THREE.MathUtils.lerp(r.grp.rotation.x, 0.18, dt * 2.4);
-          r.grp.rotation.z = THREE.MathUtils.lerp(r.grp.rotation.z, 0, dt * 2.4);
-          r.grp.rotation.y += dt * r.cfg.sy * S.speed;
-        } else {
-          r.grp.rotation.x += dt * r.cfg.sx * S.speed;
-          r.grp.rotation.y += dt * r.cfg.sy * S.speed;
-          r.grp.rotation.z += dt * r.cfg.sz * S.speed;
-        }
-        r.bandMat.uniforms.uTime.value = r.t; r.bandMat.uniforms.uA.value.copy(S.rA); r.bandMat.uniforms.uB.value.copy(S.rB);
-        r.bandMat.uniforms.uPearl.value = S.curPearl; r.bandMat.uniforms.uPR.value = S.pulseR; r.bandMat.uniforms.uPI.value = S.pulseI;
+
+      for (const p of planets) {
+        p.ang += dt * p.os * S.speed;
+        p.grp.position.set(
+          Math.cos(p.ang) * p.or,
+          0,
+          Math.sin(p.ang) * p.or
+        );
+        p.sphere.rotation.y += dt * p.spin * S.speed;
+        p.mat.uniforms.uTime.value = el;
+      }
+
+      for (const r of rings) {
+        r.t += dt * S.speed;
+        r.grp.rotation.x = THREE.MathUtils.lerp(r.grp.rotation.x, r.cfg.tx, dt * 2.4);
+        r.grp.rotation.z = THREE.MathUtils.lerp(r.grp.rotation.z, r.cfg.tz, dt * 2.4);
+        r.grp.rotation.y += dt * r.cfg.sy * S.speed;
+        r.bandMat.uniforms.uTime.value = r.t;
+        r.bandMat.uniforms.uA.value.copy(S.rA);
+        r.bandMat.uniforms.uB.value.copy(S.rB);
+        r.bandMat.uniforms.uPearl.value = S.curPearl;
+        r.bandMat.uniforms.uPR.value = S.pulseR;
+        r.bandMat.uniforms.uPI.value = S.pulseI;
         r.tickMat.color.copy(S.pearl ? PEARL : S.rA);
-        r.orbMat.uniforms.uTime.value = r.t; r.orbMat.uniforms.uC.value.copy(S.orb); r.orbMat.uniforms.uPR.value = S.pulseR; r.orbMat.uniforms.uPI.value = S.pulseI; r.orbMat.uniforms.uSF.value = sf; r.orbMat.uniforms.uMax.value = maxP;
+        r.orbMat.uniforms.uTime.value = r.t;
+        r.orbMat.uniforms.uC.value.copy(S.orb);
+        r.orbMat.uniforms.uPR.value = S.pulseR;
+        r.orbMat.uniforms.uPI.value = S.pulseI;
+        r.orbMat.uniforms.uSF.value = sf;
+        r.orbMat.uniforms.uMax.value = maxP;
       }
 
       if (space.visible) {
         starMat.uniforms.uTime.value = el;
         space.rotation.y += dt * 0.005;
         for (const g of galaxies) g.mesh.rotation.y += dt * g.spinSpeed;
-        for (const p of planets) {
-          p.ang += dt * p.os;
-          p.grp.position.set(Math.cos(p.ang) * p.or, p.el + Math.sin(p.ang * 2) * 0.6, Math.sin(p.ang) * p.or);
-          p.grp.rotation.y += dt * p.spin;
-          p.mat.uniforms.uTime.value = el;
-        }
       }
 
       if (S.inXR) {
