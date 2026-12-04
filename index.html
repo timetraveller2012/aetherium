@@ -37,6 +37,12 @@
     summary { cursor: pointer; color: var(--txt); font-weight: 600; }
     .glist { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; line-height: 1.35; }
     .glist b { color: #dff4ff; }
+    .ar-placement { padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); }
+    .ar-placement .lbl { margin-bottom: 5px; }
+    .ar-control { margin-top: 6px; }
+    .ar-control label { display: flex; justify-content: space-between; color: var(--mut); font-size: 10.5px; }
+    .ar-placement .pbtn { margin-top: 7px; padding: 7px; font-size: 11px; }
+    .ar-hint { margin-top: 5px; color: var(--mut); font-size: 9.5px; line-height: 1.35; }
     #hint { position: fixed; bottom: 14px; left: 16px; padding: 7px 12px; border-radius: 99px; background: rgba(8,12,24,0.55); border: 1px solid rgba(180,215,255,0.15); font-size: 11px; color: var(--mut); pointer-events: none; }
     #zen-exit { display: none; position: fixed; top: 16px; right: 16px; z-index: 30; padding: 8px 12px; border: 1px solid rgba(180,215,255,0.18); border-radius: 10px; background: rgba(8,12,24,0.35); color: var(--txt); font-size: 12px; opacity: 0.38; cursor: pointer; transition: opacity 0.2s; }
     #zen-exit:hover, #zen-exit:focus-visible { opacity: 0.9; }
@@ -75,9 +81,23 @@
       <div>
         <div class="lbl"><span>Meditation Soundscape</span></div>
         <div id="toggle-audio" class="trow"><span>Ethereal Wash &amp; 7.5Hz Binaural</span><div class="sw-track"></div></div>
+        <div id="toggle-planet-hum" class="trow" role="button" tabindex="0" aria-pressed="false" title="Seven soft HRTF-spatialized planetary tones"><span>3D Spatial Planet Hum</span><div class="sw-track"></div></div>
         <div style="margin-top:7px;">
           <div class="lbl"><span>Volume</span><span id="vol-val">65%</span></div>
           <input id="vol-slider" type="range" min="0" max="1" step="0.02" value="0.65" />
+        </div>
+        <div class="ar-placement">
+          <div class="lbl"><span>AR Placement</span></div>
+          <div class="ar-control">
+            <label for="ar-scale"><span>Scale</span><span id="ar-scale-value">0.30x</span></label>
+            <input id="ar-scale" type="range" min="0.10" max="0.65" step="0.01" value="0.30" />
+          </div>
+          <div class="ar-control">
+            <label for="ar-height"><span>Height</span><span id="ar-height-value">1.10 m</span></label>
+            <input id="ar-height" type="range" min="0.30" max="2.40" step="0.01" value="1.10" />
+          </div>
+          <button id="ar-recenter" class="pbtn" type="button" disabled>Recenter in Front of Me</button>
+          <p class="ar-hint">In AR: left stick adjusts height, right stick adjusts scale; click the left stick to recenter.</p>
         </div>
       </div>
 
@@ -121,6 +141,7 @@
           <div><b>Grip:</b> Pearl-White Luminescence</div>
           <div><b>A / X:</b> Cycle Themes • <b>B / Y:</b> Syzygy</div>
           <div><b>Left Stick:</b> Move • <b>Right Stick:</b> Scale &amp; Speed</div>
+          <div><b>AR:</b> Left Stick height • Right Stick scale • Left Stick click recenters</div>
         </div>
       </details>
     </div>
@@ -145,7 +166,16 @@
 
     // === 1. Smooth Meditation Audio (Ethereal Wash + 7.5Hz Binaural + Soft Bowls) ===
     class MeditationAudio {
-      constructor() { this.ctx = null; this.master = null; this.playing = false; this.vol = 0.65; this.chimeBus = null; this.driftTimer = null; }
+      constructor() {
+        this.ctx = null; this.master = null; this.playing = false; this.vol = 0.65;
+        this.chimeBus = null; this.driftTimer = null;
+        this.planetHumEnabled = false; this.planetHumPlanets = []; this.planetHums = [];
+        this.listenerPosition = new THREE.Vector3();
+        this.listenerForward = new THREE.Vector3();
+        this.listenerUp = new THREE.Vector3();
+        this.listenerQuaternion = new THREE.Quaternion();
+        this.sourcePosition = new THREE.Vector3();
+      }
       init() {
         if (this.ctx) return;
         const AC = window.AudioContext || window.webkitAudioContext;
@@ -222,6 +252,7 @@
         if (this.ctx.state === 'suspended') this.ctx.resume();
         this.playing = true;
         this.master.gain.setTargetAtTime(this.vol, this.ctx.currentTime, 0.9);
+        if (this.planetHumEnabled) this.startPlanetHums();
         if (!this.driftTimer) {
           this.playSoftBowl();
           this.driftTimer = setInterval(() => this.playSoftBowl(), 6800);
@@ -230,8 +261,90 @@
       stop() {
         if (!this.ctx) return;
         this.playing = false;
+        this.stopPlanetHums();
         this.master.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.45);
         if (this.driftTimer) { clearInterval(this.driftTimer); this.driftTimer = null; }
+      }
+      setPlanetHumEnabled(enabled, planets) {
+        this.planetHumEnabled = enabled;
+        this.planetHumPlanets = planets;
+        if (enabled && this.playing) this.startPlanetHums();
+        else if (!enabled) this.stopPlanetHums();
+      }
+      startPlanetHums() {
+        if (!this.ctx || !this.planetHumEnabled || this.planetHums.length) return;
+        const frequencies = [196, 220, 246.94, 293.66, 329.63, 392, 440];
+        for (let i = 0; i < this.planetHumPlanets.length; i++) {
+          const oscillator = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const panner = this.ctx.createPanner();
+          panner.panningModel = 'HRTF';
+          panner.distanceModel = 'linear';
+          panner.refDistance = 1;
+          panner.maxDistance = 60;
+          panner.rolloffFactor = 0;
+          oscillator.type = 'sine';
+          oscillator.frequency.value = frequencies[i % frequencies.length];
+          gain.gain.value = 0.0001;
+          oscillator.connect(gain);
+          gain.connect(panner);
+          panner.connect(this.master);
+          oscillator.start();
+          this.planetHums.push({ planet: this.planetHumPlanets[i], oscillator, gain, panner, level: 0.0001 });
+        }
+      }
+      stopPlanetHums() {
+        if (!this.ctx || !this.planetHums.length) return;
+        const now = this.ctx.currentTime;
+        for (const source of this.planetHums) {
+          source.gain.gain.setTargetAtTime(0.0001, now, 0.025);
+          source.oscillator.addEventListener('ended', () => {
+            source.oscillator.disconnect();
+            source.gain.disconnect();
+            source.panner.disconnect();
+          }, { once: true });
+          source.oscillator.stop(now + 0.12);
+        }
+        this.planetHums = [];
+      }
+      updatePlanetHums(viewCamera, dt) {
+        if (!this.playing || !this.planetHumEnabled || !this.planetHums.length) return;
+        const listener = this.ctx.listener;
+        viewCamera.getWorldPosition(this.listenerPosition);
+        viewCamera.getWorldDirection(this.listenerForward);
+        viewCamera.getWorldQuaternion(this.listenerQuaternion);
+        this.listenerUp.set(0, 1, 0).applyQuaternion(this.listenerQuaternion).normalize();
+        if (listener.positionX) {
+          listener.positionX.value = this.listenerPosition.x;
+          listener.positionY.value = this.listenerPosition.y;
+          listener.positionZ.value = this.listenerPosition.z;
+          listener.forwardX.value = this.listenerForward.x;
+          listener.forwardY.value = this.listenerForward.y;
+          listener.forwardZ.value = this.listenerForward.z;
+          listener.upX.value = this.listenerUp.x;
+          listener.upY.value = this.listenerUp.y;
+          listener.upZ.value = this.listenerUp.z;
+        } else {
+          listener.setPosition(this.listenerPosition.x, this.listenerPosition.y, this.listenerPosition.z);
+          listener.setOrientation(
+            this.listenerForward.x, this.listenerForward.y, this.listenerForward.z,
+            this.listenerUp.x, this.listenerUp.y, this.listenerUp.z
+          );
+        }
+        for (const source of this.planetHums) {
+          source.planet.sphere.getWorldPosition(this.sourcePosition);
+          const distance = this.listenerPosition.distanceTo(this.sourcePosition);
+          const target = 0.004 + 0.026 / (1 + distance * 0.08);
+          source.level += (target - source.level) * Math.min(1, dt * 2.5);
+          source.gain.gain.value = source.level;
+          if (source.panner.positionX) {
+            source.panner.positionX.value = this.sourcePosition.x;
+            source.panner.positionY.value = this.sourcePosition.y;
+            source.panner.positionZ.value = this.sourcePosition.z;
+          } else {
+            source.panner.setPosition(this.sourcePosition.x, this.sourcePosition.y, this.sourcePosition.z);
+          }
+        }
       }
       setVolume(v) {
         this.vol = v;
@@ -288,10 +401,11 @@
     const PEARL = new THREE.Color('#eef7ff');
 
     const S = {
-      theme: 0, pearl: false, syzygy: false, breathing: false, zen: false, speed: 1.0, cam: 'cinematic',
+      theme: 0, pearl: false, syzygy: false, breathing: false, zen: false, planetHum: false, speed: 1.0, cam: 'cinematic',
       cA: THEMES[0].cA.clone(), cB: THEMES[0].cB.clone(), rA: THEMES[0].rA.clone(), rB: THEMES[0].rB.clone(), orb: THEMES[0].orb.clone(), curPearl: 0,
       pulse: false, pulseR: 0, pulseI: 0,
-      inXR: false, xrSession: null, xrScale: 0.30, xrPos: new THREE.Vector3(0, 1.45, -2.5), prevBtns: new Map()
+      inXR: false, inAR: false, xrSession: null, xrScale: 0.30, arScale: 0.30, arHeight: 1.10,
+      xrPos: new THREE.Vector3(0, 1.45, -2.5), prevBtns: new Map()
     };
 
     // === 3. Renderer, Scene & Camera ===
@@ -832,6 +946,47 @@ const solarPlane = new THREE.Group();
     }
 
     function setAudio(on) { on ? audio.start() : audio.stop(); $('toggle-audio').classList.toggle('on', on); }
+    function setARScale(value) {
+      S.arScale = THREE.MathUtils.clamp(value, 0.10, 0.65);
+      $('ar-scale').value = S.arScale.toFixed(2);
+      $('ar-scale-value').textContent = `${S.arScale.toFixed(2)}x`;
+      if (S.inAR) {
+        S.xrScale = S.arScale;
+        astro.scale.setScalar(S.xrScale);
+      }
+    }
+    function setARHeight(value) {
+      S.arHeight = THREE.MathUtils.clamp(value, 0.30, 2.40);
+      $('ar-height').value = S.arHeight.toFixed(2);
+      $('ar-height-value').textContent = `${S.arHeight.toFixed(2)} m`;
+      if (S.inAR) {
+        S.xrPos.y = S.arHeight;
+        astro.position.y = S.arHeight;
+      }
+    }
+    function recenterARPlacement() {
+      if (!S.inAR) return;
+      const viewCamera = renderer.xr.getCamera(camera);
+      const viewerPosition = viewCamera.getWorldPosition(new THREE.Vector3());
+      const viewerDirection = viewCamera.getWorldDirection(new THREE.Vector3());
+      viewerDirection.y = 0;
+      if (viewerDirection.lengthSq() < 0.001) viewerDirection.set(0, 0, -1);
+      viewerDirection.normalize();
+      S.xrPos.set(
+        viewerPosition.x + viewerDirection.x * 1.6,
+        S.arHeight,
+        viewerPosition.z + viewerDirection.z * 1.6
+      );
+      astro.position.copy(S.xrPos);
+      showToast('AR placement recentered');
+    }
+    function togglePlanetHum() {
+      S.planetHum = !S.planetHum;
+      const toggle = $('toggle-planet-hum');
+      toggle.classList.toggle('on', S.planetHum);
+      toggle.setAttribute('aria-pressed', String(S.planetHum));
+      audio.setPlanetHumEnabled(S.planetHum, planets);
+    }
     function setTheme(i) {
       S.theme = (i + THEMES.length) % THEMES.length;
       themeBtns.forEach(b => b.classList.toggle('active', +b.dataset.theme === S.theme));
@@ -892,8 +1047,15 @@ const solarPlane = new THREE.Group();
     $('toggle-breath').addEventListener('keydown', e => {
       if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); toggleBreathing(); }
     });
+    $('toggle-planet-hum').onclick = togglePlanetHum;
+    $('toggle-planet-hum').addEventListener('keydown', e => {
+      if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); togglePlanetHum(); }
+    });
     $('toggle-audio').onclick = () => setAudio(!audio.playing);
     $('vol-slider').oninput = e => { const v = +e.target.value; audio.setVolume(v); $('vol-val').textContent = `${Math.round(v*100)}%`; };
+    $('ar-scale').oninput = e => setARScale(+e.target.value);
+    $('ar-height').oninput = e => setARHeight(+e.target.value);
+    $('ar-recenter').onclick = recenterARPlacement;
     themeBtns.forEach(b => b.onclick = () => setTheme(+b.dataset.theme));
     $('btn-pulse').onclick = triggerPulse;
     $('toggle-pearl').onclick = togglePearl;
@@ -953,10 +1115,12 @@ const solarPlane = new THREE.Group();
       setAudio(true);
       try {
         const sess = await navigator.xr.requestSession(mode, { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
+        const isAR = mode === 'immersive-ar';
         S.xrSession = sess; S.inXR = true;
+        S.inAR = isAR;
         syncInspectionCard();
         sess.addEventListener('end', () => {
-          S.xrSession = null; S.inXR = false;
+          S.xrSession = null; S.inXR = false; S.inAR = false;
           focusedPlanet = null; focusReturning = false;
           if (solarPlaneFocusSaved) {
             solarPlane.position.copy(solarPlaneReturnPosition);
@@ -964,15 +1128,24 @@ const solarPlane = new THREE.Group();
             solarPlaneFocusSaved = false;
           }
           syncInspectionCard();
+          document.body.classList.remove('ar-mode');
+          $('ar-recenter').disabled = true;
           renderer.setClearColor(0x03050c, 1); space.visible = true;
           astro.position.set(0, 0, 0); astro.scale.setScalar(1); toast.visible = false; controls.enabled = true;
         });
         await renderer.xr.setSession(sess);
         controls.enabled = false;
-        const isAR = mode === 'immersive-ar';
+        document.body.classList.toggle('ar-mode', isAR);
+        $('ar-recenter').disabled = !isAR;
         renderer.setClearColor(isAR ? 0x000000 : 0x03050c, isAR ? 0 : 1);
         space.visible = !isAR;
-        S.xrScale = 0.30; S.xrPos.set(0, 1.45, -2.5);
+        if (isAR) {
+          S.xrScale = S.arScale;
+          S.xrPos.set(0, S.arHeight, -2.5);
+        } else {
+          S.xrScale = 0.30;
+          S.xrPos.set(0, 1.45, -2.5);
+        }
         astro.position.copy(S.xrPos); astro.scale.setScalar(S.xrScale);
         showToast(isAR ? 'Aetherium XR • Mixed Reality' : 'Aetherium XR • Deep Space VR');
       } catch (err) { xrStat.textContent = `XR Error: ${err.message}`; }
@@ -1017,20 +1190,28 @@ const solarPlane = new THREE.Group();
       const sess = renderer.xr.getSession(); if (!sess) return;
       for (const src of sess.inputSources) {
         const gp = src.gamepad; if (!gp) continue;
-        const k = src.handedness || 'u', prev = S.prevBtns.get(k) || { b4: false, b5: false };
+        const k = src.handedness || 'u', prev = S.prevBtns.get(k) || { b4: false, b5: false, recenter: false };
         const b4 = Boolean(gp.buttons[4]?.pressed), b5 = Boolean(gp.buttons[5]?.pressed);
+        const recenter = Boolean(gp.buttons[2]?.pressed);
         if (b4 && !prev.b4) setTheme(S.theme + 1);
         if (b5 && !prev.b5) toggleSyzygy();
-        S.prevBtns.set(k, { b4, b5 });
+        if (S.inAR && recenter && !prev.recenter) recenterARPlacement();
+        S.prevBtns.set(k, { b4, b5, recenter });
 
         const x = gp.axes.length >= 4 ? gp.axes[2] : (gp.axes[0] || 0);
         const y = gp.axes.length >= 4 ? gp.axes[3] : (gp.axes[1] || 0);
         if (src.handedness === 'left') {
-          if (Math.abs(x) > 0.16) S.xrPos.x += x * dt * 1.15;
-          if (Math.abs(y) > 0.16) S.xrPos.z += y * dt * 1.15;
+          if (Math.abs(x) > 0.16) S.xrPos.x += x * dt * (S.inAR ? 0.65 : 1.15);
+          if (Math.abs(y) > 0.16) {
+            if (S.inAR) setARHeight(S.arHeight - y * dt * 0.65);
+            else S.xrPos.z += y * dt * 1.15;
+          }
           astro.position.lerp(S.xrPos, 0.25);
         } else if (src.handedness === 'right') {
-          if (Math.abs(y) > 0.16) { S.xrScale = THREE.MathUtils.clamp(S.xrScale - y * dt * 0.24, 0.1, 0.65); astro.scale.setScalar(S.xrScale); }
+          if (Math.abs(y) > 0.16) {
+            if (S.inAR) setARScale(S.arScale - y * dt * 0.24);
+            else { S.xrScale = THREE.MathUtils.clamp(S.xrScale - y * dt * 0.24, 0.1, 0.65); astro.scale.setScalar(S.xrScale); }
+          }
           if (Math.abs(x) > 0.16) setSpeed(S.speed + x * dt * 1.1);
         }
       }
@@ -1269,6 +1450,9 @@ const solarPlane = new THREE.Group();
         controls.update();
       }
 
+      if (audio.playing && S.planetHum) {
+        audio.updatePlanetHums(S.inXR ? renderer.xr.getCamera(camera) : camera, dt);
+      }
       renderer.render(scene, camera);
     });
   </script>
